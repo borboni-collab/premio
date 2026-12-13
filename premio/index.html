@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prêmio · CALL e PUT</title>
+<meta name="claude:search" content="Aplicativo pessoal para investidores brasileiros que vendem opções de ações da B3. Sugere CALL coberta e PUT garantida, ranqueia por prêmio e liquidez, acompanha posições abertas e avisa quando a regra de queda do prêmio é atingida. Dados ficam só no aparelho.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0f7a55"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#f6f7f5;--fg:#16201b;--mut:#66726b;--card:#fff;--line:#e3e7e4;--acc:#0f7a55;--accfg:#fff;--warn:#b45309;--warnbg:#fef3c7;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1411;--fg:#e7eee9;--mut:#8d9a92;--card:#161e19;--line:#25302a;--acc:#3ecf94;--accfg:#06241a;--warn:#fbbf24;--warnbg:#3a2c08;--bad:#f97066;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1411;--fg:#e7eee9;--mut:#8d9a92;--card:#161e19;--line:#25302a;--acc:#3ecf94;--accfg:#06241a;--warn:#fbbf24;--warnbg:#3a2c08;--bad:#f97066;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:12px 16px;max-width:760px;margin:auto}
+header h1{font-size:18px;margin:0;flex:1}
+header small{color:var(--mut);display:block;font-weight:400;font-size:12px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;display:flex;gap:4px;padding:4px 12px;max-width:760px;margin:auto;overflow-x:auto}
+nav button{flex:1;white-space:nowrap;border:0;background:none;color:var(--mut);padding:10px 8px;border-bottom:2px solid transparent;font:inherit;font-weight:600;cursor:pointer}
+nav button.on{color:var(--acc);border-color:var(--acc)}
+main{max-width:760px;margin:auto;padding:4px 16px 48px}
+h2{font-size:15px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.r .mut{margin-left:auto}
+.mut,small{color:var(--mut)}small{display:block;font-size:12px}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+@media(max-width:520px){.g{grid-template-columns:1fr 1fr}}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line)}
+.tag.p{color:var(--acc)}.tag.c{color:var(--warn)}
+.bar{height:4px;background:var(--line);border-radius:4px;margin:6px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.warn,.alert{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:10px;margin:8px 0;font-size:13px}
+.note{color:var(--mut);font-size:13px;margin:8px 0}
+button,input,select,textarea{font:inherit;color:inherit}
+button.pri,button.sec{border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;border:1px solid var(--acc)}
+button.pri{background:var(--acc);color:var(--accfg)}button.sec{background:none;color:var(--acc)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{background:var(--line);border-radius:99px;padding:3px 4px 3px 10px;font-size:13px}
+.chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px}
+.hd button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px;cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg);width:min(460px,92vw);padding:18px}
+dialog::backdrop{background:#0008}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pos{color:var(--acc);font-weight:700}.neg{color:var(--bad);font-weight:700}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none;z-index:99;max-width:90vw}
+#toast.on{opacity:1}
+footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header class="hd"><h1>Prêmio<small id="upd"></small></h1><button onclick="dlg('d_gl')">Glossário</button><button onclick="dlg('d_data')">Dados</button><button onclick="dlg('d_cfg')">Ajustes</button></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer>Ferramenta de organização e acompanhamento. Não é recomendação de investimento. Vender opções envolve risco de perda; confira sempre os dados na sua corretora. Tudo fica salvo só neste aparelho.</footer>
+<datalist id="tk"></datalist><div id="toast"></div>
+
+<dialog id="d_data"><h3 style="margin:0 0 4px">Dados de mercado</h3>
+<p class="note" style="margin-top:0">Cole do OpLab/OpçõesBR ou da sua corretora (separador ; ou tab) ou busque pela API da OpLab.</p>
+<label>Colar tabela do site (VC Opções, OpLab...) com o cabeçalho</label><textarea id="d_tbl" rows="4" placeholder="Selecione a tabela no site, copie e cole aqui"></textarea>
+<button class="pri" style="margin-top:8px" onclick="pasteTbl()">Importar tabela colada</button>
+<p class="note">O app reconhece as colunas pelo nome (opção, ativo, tipo, strike, vencimento, prêmio, volume). Se vier o preço do ativo numa coluna, ele também é usado. Ou use os campos manuais abaixo.</p>
+<label>Cotações: ATIVO;preço;ex-dividendos (AAAA-MM-DD, opcional)</label><textarea id="d_spot" rows="3" placeholder="PETR4;38,50;2026-12-28"></textarea>
+<label>Opções: opção;ativo;tipo;strike;vencimento;prêmio;volume</label><textarea id="d_chain" rows="4" placeholder="PETRL385;PETR4;CALL;39,50;2027-01-16;0,62;15000"></textarea>
+<label>Operações já encerradas: opção;ativo;tipo;strike;qtd;venda;encerramento;prêmio;recompra (0 se venceu)</label><textarea id="d_hist" rows="3" placeholder="PETRM385;PETR4;PUT;38,50;100;2026-11-03;2026-11-17;0,60;0,18"></textarea>
+<div class="r" style="margin-top:12px"><button class="pri" onclick="imp()">Importar</button><button class="sec" onclick="fetchOp()">Buscar na OpLab</button><button class="sec" onclick="demo()">Exemplo</button><button class="sec" style="margin-left:auto" onclick="dlg('d_data',0)">Fechar</button></div></dialog>
+
+<dialog id="d_cfg"><h3 style="margin:0 0 4px">Ajustes</h3>
+<label>Avisar quando o prêmio cair (%)</label><input id="c_t" type="number" min="1" max="99">
+<label>Token da API OpLab (opcional, só neste aparelho)</label><input id="c_k" type="password" autocomplete="off">
+<div class="r" style="margin-top:12px"><button class="pri" onclick="saveCfg()">Salvar</button>
+<button class="sec" onclick="backup()">Backup</button><label class="sec" style="margin:0;border:1px solid var(--acc);border-radius:10px;padding:9px 14px;cursor:pointer;color:var(--acc);font-weight:600">Restaurar<input type="file" accept=".json" hidden onchange="restore(this.files[0])"></label>
+<button class="sec" style="margin-left:auto" onclick="dlg('d_cfg',0)">Fechar</button></div></dialog>
+
+<dialog id="d_pos"><h3 style="margin:0 0 4px">Registrar venda de opção</h3>
+<div class="two"><div><label>Opção</label><input id="f_sym"></div><div><label>Ativo</label><input id="f_und"></div>
+<div><label>Tipo</label><select id="f_type"><option>PUT</option><option>CALL</option></select></div><div><label>Quantidade</label><input id="f_qty" type="number" step="100" value="100"></div>
+<div><label>Strike (R$)</label><input id="f_k" inputmode="decimal"></div><div><label>Vencimento</label><input id="f_exp" type="date"></div>
+<div><label>Prêmio recebido (R$/ação)</label><input id="f_prem" inputmode="decimal"></div><div><label>Data da venda</label><input id="f_date" type="date"></div></div>
+<p class="note">No MVP só entram PUT garantida e CALL coberta (você precisa ter a ação).</p>
+<div class="r"><button class="pri" onclick="savePos()">Salvar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_pos',0)">Cancelar</button></div></dialog>
+
+<dialog id="d_close"><h3 style="margin:0 0 4px">Encerrar posição</h3>
+<label>Como terminou?</label><select id="x_out" onchange="$('#x_px').disabled=this.value!='buy'"><option value="buy">Recomprei a opção</option><option value="exp">Venceu sem valor</option><option value="exe">Fui exercido</option></select>
+<label>Preço da recompra (R$/ação)</label><input id="x_px" inputmode="decimal">
+<p class="note">Em exercício, o app considera o prêmio como ganho e não calcula o resultado da ação.</p>
+<div class="r"><button class="pri" onclick="doClose()">Encerrar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_close',0)">Cancelar</button></div></dialog>
+
+<dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
+<p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.</p>
+<button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
+<script>
+const $=s=>document.querySelector(s),K='premio.v1',DAY=864e5;
+let S={cfg:{target:30,token:''},own:[],want:[],spots:{},chain:[],pos:[],upd:''};
+try{const v=JSON.parse(localStorage.getItem(K));if(v)S={...S,...v,cfg:{...S.cfg,...v.cfg}}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const R=n=>(+n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const P=n=>(+n).toFixed(1).replace('.',',')+'%';
+const num=s=>parseFloat(String(s).replace(',','.'));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const dd=s=>Math.round((new Date(s+'T00:00:00')-today())/DAY);
+const fd=s=>new Date(s+'T00:00:00').toLocaleDateString('pt-BR');
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)}
+function dlg(id,open=1){const d=$('#'+id);if(!open)return d.close();
+ if(id=='d_cfg'){$('#c_t').value=S.cfg.target;$('#c_k').value=S.cfg.token}d.showModal()}
+
+let tab='div',L=[];
+const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['pos','Posições'],['hist','Histórico']];
+
+/* ---------- ranking ---------- */
+function sugg(list,type){
+ return S.chain.filter(o=>o.type==type&&list.includes(o.under)&&S.spots[o.under]).map(o=>{
+  const sp=S.spots[o.under],d=dd(o.exp),dist=(o.strike/sp.p-1)*100,
+   y=o.prem/(type=='PUT'?o.strike:sp.p)*100,ym=y/Math.max(d,1)*30,liq=Math.min(1,Math.log10(o.vol+1)/5),
+   exd=sp.ex?dd(sp.ex):-1,ex=exd>=0&&exd<=d;
+  return{...o,sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:ym*liq}
+ }).filter(o=>o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(o.type=='CALL'?o.dist>=0:o.dist<=0)).sort((a,b)=>b.score-a.score)}
+
+function card(o,i){const put=o.type=='PUT';
+ return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span></div>
+ <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Ao mês</small><b class="pos">${P(o.ym)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence</small>${o.d} dias</div></div>
+ <div class="bar"><i style="width:${o.liq*100}%"></i></div>
+ <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote`:''}</small>
+ ${o.risk?`<p class="warn">⚠ Ex-dividendos em ${o.exd} dias com strike próximo do preço: exercício antecipado da CALL é possível.</p>`:o.ex?`<p class="note">Ex-dividendos em ${o.exd} dias, antes do vencimento.</p>`:''}
+ <details class="note"><summary>E se...?</summary>${put?`Se a ação ficar acima de ${R(o.strike)} no vencimento: a opção vira pó e você fica com os ${R(o.prem*100)} por lote. Se cair abaixo e você for exercido: compra a ${R(o.strike)}, com custo efetivo de ${R(o.strike-o.prem)}, mesmo que o mercado esteja mais baixo.`:`Se a ação ficar abaixo de ${R(o.strike)}: você fica com a ação e com o prêmio. Se subir acima: você vende a ${R(o.strike)} e o ganho máximo é ${R((o.strike-o.sp+o.prem)*100)} por lote, sem participar da alta além disso.`}</details>
+ <button class="pri" onclick="reg(${i})">Registrar venda</button></div>`}
+
+function sec(t,a,empty){let h=`<h2>${t}</h2>`;if(!a.length)return h+`<p class="note">${empty}</p>`;
+ return h+a.slice(0,12).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
+
+const lists=()=>['own','want'].map(k=>`<div class="card"><b>${k=='own'?'Ações que tenho':'Ações que quero comprar'}</b><div class="chips">${S[k].map(t=>`<span class="chip">${esc(t)}<button onclick="rm('${k}','${esc(t)}')" aria-label="remover ${esc(t)}">×</button></span>`).join('')||'<small>Nenhuma ainda</small>'}</div><input list="tk" placeholder="Digite o código (ex.: PETR4) e Enter" onkeydown="if(event.key=='Enter')add('${k}',this.value)"></div>`).join('');
+function add(k,v){const t=v.trim().toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');
+ if(!S[k].includes(t))S[k].push(t);save();render()}
+function rm(k,t){S[k]=S[k].filter(x=>x!=t);save();render()}
+
+/* ---------- views ---------- */
+function vPos(){const o=S.pos.filter(p=>p.open);
+ let h=`<div class="r" style="margin-top:12px"><h2 style="margin:0">Posições abertas</h2><button class="sec" style="margin-left:auto" onclick="reg(-1)">+ Nova</button></div>`;
+ if(!o.length)return h+'<p class="note">Nenhuma posição aberta. Registre pela sugestão ou pelo botão Nova.</p>';
+ const cap=o.filter(p=>p.type=='PUT').reduce((s,p)=>s+p.strike*p.qty,0),rec=o.reduce((s,p)=>s+p.prem*p.qty,0),lu=o.reduce((s,p)=>s+(p.prem-p.cur)*p.qty,0);
+ h+=`<div class="card"><div class="g"><div><small>Capital em garantia (PUTs)</small>${R(cap)}</div><div><small>Prêmio recebido</small>${R(rec)}</div><div><small>Lucro em aberto</small><b class="${lu>=0?'pos':'neg'}">${R(lu)}</b></div><div><small>Posições</small>${o.length}</div></div></div>`;
+ return h+o.map(p=>{const pct=(p.prem-p.cur)/p.prem*100,hit=pct>=S.cfg.target,d=dd(p.exp);
+  return `<div class="card"><div class="r"><b>${esc(p.sym)}</b><span class="tag ${p.type=='PUT'?'p':'c'}">${p.type}</span><span class="mut">${esc(p.und)} · ${p.qty} · vence ${fd(p.exp)} (${d} d)</span></div>
+  <div class="g"><div><small>Vendi a</small>${R(p.prem)}</div><div><small>Preço atual</small><input value="${p.cur}" inputmode="decimal" onchange="setCur(${p.id},this.value)" aria-label="preço atual"></div><div><small>Queda do prêmio</small><b class="${pct>0?'pos':''}">${P(pct)}</b></div><div><small>Lucro hoje</small>${R((p.prem-p.cur)*p.qty)}</div></div>
+  <div class="bar"><i style="width:${Math.max(0,Math.min(100,pct/S.cfg.target*100))}%"></i></div><small>Meta de aviso: ${S.cfg.target}% de queda</small>
+  ${hit?`<p class="alert">🔔 Sua regra foi atingida: o prêmio caiu ${P(pct)} (regra: ${S.cfg.target}%).</p>`:''}
+  ${d<=3?`<p class="warn">⏳ Vence ${d<=0?'hoje':'em '+d+' dias'}: perto do vencimento o exercício costuma surpreender. Confira na sua corretora.</p>`:''}
+  <div class="r"><button class="${hit?'pri':'sec'}" onclick="openClose(${p.id})">Encerrar</button><button class="sec" onclick="delPos(${p.id})" style="margin-left:auto;color:var(--mut);border-color:var(--line)">Excluir</button></div></div>`}).join('')}
+
+function vHist(){const c=S.pos.filter(p=>!p.open).sort((a,b)=>b.end.localeCompare(a.end));
+ if(!c.length)return '<h2>Histórico</h2><p class="note">As operações encerradas e o retorno de cada uma aparecem aqui.</p>';
+ const tot=c.reduce((s,p)=>s+p.pl,0),w=c.filter(p=>p.pl>0).length;
+ return `<div class="card" style="margin-top:12px"><div class="g"><div><small>Resultado total</small><b class="${tot>=0?'pos':'neg'}">${R(tot)}</b></div><div><small>Operações</small>${c.length}</div><div><small>Com ganho</small>${Math.round(w/c.length*100)}%</div><div><small>Exportar</small><button class="sec" onclick="csv()">CSV</button></div></div></div>`+
+ c.map(p=>`<div class="card"><div class="r"><b>${esc(p.sym)}</b><span class="tag ${p.type=='PUT'?'p':'c'}">${p.type}</span><span class="mut">${fd(p.date)} → ${fd(p.end)}</span></div>
+ <div class="g"><div><small>Prêmio</small>${R(p.prem)}</div><div><small>Saída</small>${p.out=='buy'?'Recompra '+R(p.buy):p.out=='exp'?'Venceu sem valor':'Exercido'}</div><div><small>Resultado</small><b class="${p.pl>=0?'pos':'neg'}">${R(p.pl)}</b></div><div><small>Sobre o strike</small>${P(p.pl/(p.strike*p.qty)*100)}</div></div></div>`).join('')}
+
+function render(){
+ $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
+ L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
+ if(tab=='div')h=lists()+sec('CALL coberta nas ações que você tem',sugg(S.own,'CALL'),empty)+sec('PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT'),empty);
+ else if(tab=='cash')h='<p class="note" style="margin-top:12px">Aqui a ação é só o veículo: ranking por prêmio ao mês e liquidez, aceitando ser exercido ou não. CALL só aparece para ações que você tem.</p>'+sec('Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT'),...sugg(S.own,'CALL')].sort((a,b)=>b.score-a.score),empty);
+ else h=tab=='pos'?vPos():vHist();
+ $('#main').innerHTML=h;
+ $('#tk').innerHTML=Object.keys(S.spots).sort().map(t=>`<option value="${t}">`).join('');
+ $('#upd').textContent=S.eod?'Fechamento de '+fd(S.upd)+(dd(S.upd)<-4?' ⚠ desatualizado':''):S.upd?'Dados manuais de '+new Date(S.upd).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Carregando dados…'}
+
+/* ---------- posições ---------- */
+function reg(i){const o=i<0?{}:L[i],d=$('#d_pos');
+ $('#f_sym').value=o.sym||'';$('#f_und').value=o.under||'';$('#f_type').value=o.type||'PUT';$('#f_k').value=o.strike??'';
+ $('#f_exp').value=o.exp||'';$('#f_prem').value=o.prem??'';$('#f_qty').value=100;$('#f_date').value=iso(new Date());d.showModal()}
+function savePos(){const p={id:Date.now(),sym:$('#f_sym').value.trim().toUpperCase(),und:$('#f_und').value.trim().toUpperCase(),type:$('#f_type').value,
+ strike:num($('#f_k').value),exp:$('#f_exp').value,prem:num($('#f_prem').value),qty:parseInt($('#f_qty').value)||0,date:$('#f_date').value,open:true};
+ if(!p.sym||!(p.strike>0)||!(p.prem>0)||p.qty<1||!p.exp)return toast('Preencha opção, strike, vencimento, prêmio e quantidade');
+ p.cur=p.prem;S.pos.push(p);sync();save();$('#d_pos').close();tab='pos';render();toast('Posição registrada')}
+const setCur=(id,v)=>{const p=S.pos.find(x=>x.id==id),n=num(v);if(n>=0){p.cur=n;save();render()}};
+const delPos=id=>{if(!$('#d_close').open){S.pos=S.pos.filter(p=>p.id!=id);save();render()}};
+let cid=0;
+function openClose(id){cid=id;const p=S.pos.find(x=>x.id==id);$('#x_out').value='buy';$('#x_px').disabled=false;$('#x_px').value=p.cur;$('#d_close').showModal()}
+function doClose(){const p=S.pos.find(x=>x.id==cid),o=$('#x_out').value,b=o=='buy'?num($('#x_px').value):0;
+ if(!(b>=0))return toast('Informe o preço da recompra');
+ Object.assign(p,{open:false,out:o,buy:b,end:iso(new Date()),pl:(p.prem-b)*p.qty});save();$('#d_close').close();render();toast('Salvo no histórico')}
+function sync(){S.pos.forEach(p=>{if(p.open){const o=S.chain.find(c=>c.sym==p.sym);if(o&&o.prem>=0)p.cur=o.prem}})}
+
+/* ---------- dados ---------- */
+const rows=t=>t.split('\n').map(l=>l.trim()).filter(l=>l&&!/^(opcao|opção|ativo)/i.test(l)).map(l=>l.split(/[;\t]/).map(x=>x.trim()));
+function imp(){let n=0;
+ rows($('#d_spot').value).forEach(([a,p,e])=>{if(a&&num(p)>0){S.spots[a.toUpperCase()]={p:num(p),ex:/^\d{4}-\d\d-\d\d$/.test(e||'')?e:''};n++}});
+ const ch=rows($('#d_chain').value).map(([sym,und,t,k,exp,pr,v])=>({sym:(sym||'').toUpperCase(),under:(und||'').toUpperCase(),type:/^p/i.test(t)?'PUT':'CALL',strike:num(k),exp,prem:num(pr),vol:num(v)||0})).filter(o=>o.sym&&o.strike>0&&/^\d{4}-\d\d-\d\d$/.test(o.exp));
+ if(ch.length){S.chain=ch;n+=ch.length}
+ rows($('#d_hist').value).forEach(([sym,und,t,k,q,d1,d2,pr,b])=>{const p={id:Date.now()+n,sym:(sym||'').toUpperCase(),und:(und||'').toUpperCase(),type:/^p/i.test(t)?'PUT':'CALL',strike:num(k),qty:parseInt(q)||100,date:d1,end:d2,exp:d2,prem:num(pr),buy:num(b)||0,open:false};p.out=p.buy>0?'buy':'exp';
+  if(p.sym&&p.strike>0&&p.prem>0&&/^\d{4}-\d\d-\d\d$/.test(d1)&&/^\d{4}-\d\d-\d\d$/.test(d2)){p.pl=(p.prem-p.buy)*p.qty;S.pos.push(p);n++}});
+ if(!n)return toast('Nada reconhecido. Confira o formato');
+ S.upd=new Date().toISOString();sync();save();$('#d_data').close();render();toast(n+' linhas importadas')}
+async function fetchOp(){const k=S.cfg.token;if(!k){toast('Cole seu token da OpLab em Ajustes');return}
+ const us=[...new Set([...S.own,...S.want])];if(!us.length)return toast('Cadastre ações primeiro');
+ try{const h={'Access-Token':k},ch=[];toast('Buscando…');
+  for(const u of us){const [a,b]=await Promise.all([`stocks/${u}`,`options/${u}`].map(p=>fetch('https://api.oplab.com.br/v3/market/'+p,{headers:h}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})));
+   S.spots[u]={p:+a.close||+a.price,ex:(S.spots[u]||{}).ex||''};
+   (b||[]).forEach(o=>{const pr=+o.bid||+o.close||0;if(o.symbol&&o.strike&&o.due_date)ch.push({sym:o.symbol,under:u,type:/put/i.test(o.category)?'PUT':'CALL',strike:+o.strike,exp:String(o.due_date).slice(0,10),prem:pr,vol:+o.volume||+o.financial_volume||0})})}
+  S.chain=ch;S.upd=new Date().toISOString();sync();save();$('#d_data').close();render();toast('Atualizado')}
+ catch(e){toast('Falha na OpLab ('+e.message+'). Use a importação manual.')}}
+const nrm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const pn=s=>{s=String(s).toLowerCase().replace(/r\$|%|\s/g,'');let m=1;if(/mi$/.test(s)){m=1e6;s=s.slice(0,-2)}else if(/[km]$/.test(s)){m=s.endsWith('k')?1e3:1e6;s=s.slice(0,-1)}
+ if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');return parseFloat(s)*m};
+const pd=s=>{s=String(s).trim();let m=s.match(/^\d{4}-\d\d-\d\d/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(!m)return'';const y=m[3].length==2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')};
+function pasteTbl(){
+ const ls=$('#d_tbl').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.split(l.includes('\t')?'\t':l.includes(';')?';':/\s{2,}/).map(x=>x.trim()));
+ if(ls.length<2)return toast('Cole a tabela incluindo a linha de cabeçalho');
+ const H=ls[0].map(nrm),f=r=>H.findIndex(h=>r.test(h)),c={sym:f(/^(opcao|ticker|codigo|simbolo|serie)/),und:f(/^(ativo|subjacente|acao|papel|base)/),type:f(/tipo|^(call|put)/),k:f(/strike|exercicio/),exp:f(/venc|expir/),vol:f(/^vol|negocios|liquidez/),sp:f(/spot|preco do ativo|cotacao do ativo|preco ativo/)};
+ c.pr=H.findIndex((h,i)=>i!=c.sp&&/premio|ultimo|^bid|preco|cotacao/.test(h));
+ const miss=[['opção',c.sym],['strike',c.k],['vencimento',c.exp],['prêmio',c.pr]].filter(x=>x[1]<0).map(x=>x[0]);
+ if(miss.length)return toast('Não achei a coluna: '+miss.join(', ')+'. Me envie as primeiras linhas para ajustar');
+ const T=[...new Set([...S.own,...S.want,...Object.keys(S.spots)])],ch=[];let bad=0;
+ ls.slice(1).forEach(r=>{const sym=(r[c.sym]||'').toUpperCase().replace(/[^A-Z0-9]/g,''),k=pn(r[c.k]),exp=pd(r[c.exp]),prem=pn(r[c.pr]),vol=c.vol>=0?pn(r[c.vol])||0:0;
+  const type=c.type>=0?(/^p/i.test(r[c.type])?'PUT':'CALL'):((sym[4]||'A')>='M'?'PUT':'CALL');
+  const und=c.und>=0?(r[c.und]||'').toUpperCase().replace(/[^A-Z0-9]/g,''):T.find(t=>t.slice(0,4)==sym.slice(0,4));
+  if(!sym||!und||!(k>0)||!exp||!(prem>=0)){bad++;return}
+  if(c.sp>=0&&pn(r[c.sp])>0)S.spots[und]={p:pn(r[c.sp]),ex:(S.spots[und]||{}).ex||''};
+  ch.push({sym,under:und,type,strike:k,exp,prem,vol})});
+ if(!ch.length)return toast('Nenhuma linha reconhecida. Me envie as primeiras linhas para ajustar');
+ const us=new Set(ch.map(o=>o.under)),nos=[...us].filter(u=>!S.spots[u]);
+ S.chain=S.chain.filter(o=>!us.has(o.under)).concat(ch);S.upd=new Date().toISOString();sync();save();$('#d_tbl').value='';$('#d_data').close();render();
+ toast(ch.length+' opções importadas'+(bad?', '+bad+' linhas ignoradas':'')+(nos.length?'. Falta a cotação de '+nos.join(', ')+' (campo Cotações)':''))}
+function demo(){const base=[['PETR4',38.5],['VALE3',62],['BBAS3',27],['ITUB4',34],['BBDC4',13.2]],ex=iso(new Date(+today()+15*DAY)),exp=iso(new Date(+today()+27*DAY));
+ S.own=['PETR4','VALE3'];S.want=['BBAS3','ITUB4','BBDC4'];S.spots={};S.chain=[];
+ base.forEach(([u,p],j)=>{S.spots[u]={p,ex:u=='PETR4'?ex:''};
+  [[.94,'PUT'],[.97,'PUT'],[.99,'PUT'],[1.01,'CALL'],[1.03,'CALL'],[1.06,'CALL']].forEach(([m,t],i)=>{const k=Math.round(p*m*2)/2;
+   S.chain.push({sym:u.slice(0,4)+(t=='CALL'?'A':'M')+Math.round(k*10),under:u,type:t,strike:k,exp,prem:Math.max(.05,+(p*(.034-Math.abs(m-1)*.4)).toFixed(2)),vol:(i*7919+j*3571)%90000+1500})})});
+ S.upd=new Date().toISOString();save();$('#d_data').close();render();toast('Dados de exemplo (fictícios) carregados')}
+
+/* ---------- ajustes / backup ---------- */
+function saveCfg(){const t=num($('#c_t').value);if(!(t>=1&&t<=99))return toast('Use um valor entre 1 e 99');
+ S.cfg.target=t;S.cfg.token=$('#c_k').value.trim();save();$('#d_cfg').close();render()}
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
+function backup(){const c={...S,cfg:{...S.cfg,token:''}};dl('premio-backup.json',JSON.stringify(c),'application/json')}
+function restore(f){if(!f)return;f.text().then(t=>{try{const v=JSON.parse(t);S={...S,...v,cfg:{...S.cfg,...v.cfg,token:S.cfg.token}};save();render();$('#d_cfg').close();toast('Backup restaurado')}catch(e){toast('Arquivo inválido')}})}
+function csv(){const h='opcao;ativo;tipo;strike;qtd;venda;encerramento;premio;saida;preco_recompra;resultado';
+ dl('historico.csv',[h,...S.pos.filter(p=>!p.open).map(p=>[p.sym,p.und,p.type,p.strike,p.qty,p.date,p.end,p.prem,p.out,p.buy,p.pl.toFixed(2)].join(';'))].join('\n'),'text/csv')}
+
+async function loadMarket(){try{const r=await fetch('data/market.json',{cache:'no-cache'});if(!r.ok)throw 0;const m=await r.json(),sp={};
+ for(const[t,p]of Object.entries(m.spots))sp[t]={p,ex:(S.spots[t]||{}).ex||''};
+ S.spots=sp;S.chain=m.chain.map(([sym,under,type,strike,exp,prem,vol])=>({sym,under,type:type=='P'?'PUT':'CALL',strike,exp,prem,vol}));
+ S.upd=m.date;S.eod=1;sync();save();render()}catch(e){if(S.eod)toast('Sem conexão: mostrando o último fechamento salvo')}}
+render();loadMarket();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
