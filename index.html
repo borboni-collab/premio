@@ -84,7 +84,7 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <dialog id="d_close"><h3 style="margin:0 0 4px">Encerrar posição</h3>
 <label>Como terminou?</label><select id="x_out" onchange="$('#x_px').disabled=this.value!='buy'"><option value="buy">Recomprei a opção</option><option value="exp">Venceu sem valor</option><option value="exe">Fui exercido</option></select>
 <label>Preço da recompra (R$/ação)</label><input id="x_px" inputmode="decimal">
-<p class="note">Em exercício, o app considera o prêmio como ganho e não calcula o resultado da ação.</p>
+<p class="note">Em exercício, o app considera o prêmio como ganho e não calcula o resultado da ação. Se for PUT, as ações entram na Carteira.</p>
 <div class="r"><button class="pri" onclick="doClose()">Encerrar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_close',0)">Cancelar</button></div></dialog>
 
 <dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
@@ -92,7 +92,7 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
 <script>
 const $=s=>document.querySelector(s),K='premio.v1',DAY=864e5;
-let S={cfg:{target:30,token:''},own:[],want:[],spots:{},chain:[],pos:[],upd:''};
+let S={cfg:{target:30,token:''},own:[],hold:{},cash:0,sel:{},want:[],spots:{},chain:[],pos:[],upd:''};
 try{const v=JSON.parse(localStorage.getItem(K));if(v)S={...S,...v,cfg:{...S.cfg,...v.cfg}}}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const R=n=>(+n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -108,22 +108,22 @@ function dlg(id,open=1){const d=$('#'+id);if(!open)return d.close();
  if(id=='d_cfg'){$('#c_t').value=S.cfg.target;$('#c_k').value=S.cfg.token}d.showModal()}
 
 let tab='div',L=[];
-const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['pos','Posições'],['hist','Histórico']];
+const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
 
 /* ---------- ranking ---------- */
-function sugg(list,type){
+function sugg(list,type,v){
  return S.chain.filter(o=>o.type==type&&list.includes(o.under)&&S.spots[o.under]).map(o=>{
   const sp=S.spots[o.under],d=dd(o.exp),dist=(o.strike/sp.p-1)*100,
    y=o.prem/(type=='PUT'?o.strike:sp.p)*100,ym=y/Math.max(d,1)*30,liq=Math.min(1,Math.log10(o.vol+1)/5),
    exd=sp.ex?dd(sp.ex):-1,ex=exd>=0&&exd<=d;
   return{...o,sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:y*liq}
- }).filter(o=>o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(o.type=='CALL'?o.dist>=0:o.dist<=0)).sort((a,b)=>b.score-a.score)}
+ }).filter(o=>(!v||o.exp==v)&&o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(o.type=='CALL'?o.dist>=0:o.dist<=0)).sort((a,b)=>b.score-a.score)}
 
 function card(o,i){const put=o.type=='PUT';
  return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span></div>
  <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Retorno em ${o.d} dias</small><b class="pos">${P(o.y)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence em</small>${fd(o.exp)}</div></div>
  <div class="bar"><i style="width:${o.liq*100}%"></i></div>
- <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote`:''}</small>
+ <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote${S.cash>0?` · sua garantia livre cobre ${Math.max(0,Math.floor(freeG()/(o.strike*100)))} lote(s)`:''}`:` · você tem ${S.hold[o.under]||0} ações (${Math.floor((S.hold[o.under]||0)/100)} lote(s))`}</small>
  ${o.risk?`<p class="warn">⚠ Ex-dividendos em ${o.exd} dias com strike próximo do preço: exercício antecipado da CALL é possível.</p>`:o.ex?`<p class="note">Ex-dividendos em ${o.exd} dias, antes do vencimento.</p>`:''}
  <details class="note"><summary>E se...?</summary>${put?`Se a ação ficar acima de ${R(o.strike)} no vencimento: a opção vira pó e você fica com os ${R(o.prem*100)} por lote. Se cair abaixo e você for exercido: compra a ${R(o.strike)}, com custo efetivo de ${R(o.strike-o.prem)}, mesmo que o mercado esteja mais baixo.`:`Se a ação ficar abaixo de ${R(o.strike)}: você fica com a ação e com o prêmio. Se subir acima: você vende a ${R(o.strike)} e o ganho máximo é ${R((o.strike-o.sp+o.prem)*100)} por lote, sem participar da alta além disso.`}</details>
  <button class="pri" onclick="reg(${i})">Registrar venda</button></div>`}
@@ -131,12 +131,25 @@ function card(o,i){const put=o.type=='PUT';
 function sec(t,a,empty){let h=`<h2>${t}</h2>`;if(!a.length)return h+`<p class="note">${empty}</p>`;
  return h+a.slice(0,12).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
 
-const lists=()=>['own','want'].map(k=>`<div class="card"><b>${k=='own'?'Ações que tenho':'Ações que quero comprar'}</b><div class="chips">${S[k].map(t=>`<span class="chip">${esc(t)}<button onclick="rm('${k}','${esc(t)}')" aria-label="remover ${esc(t)}">×</button></span>`).join('')||'<small>Nenhuma ainda</small>'}</div><input list="tk" placeholder="Digite o código (ex.: PETR4) e Enter" onkeydown="if(event.key=='Enter')add('${k}',this.value)"></div>`).join('');
+const lists=()=>['want'].map(k=>`<div class="card"><b>${k=='own'?'Ações que tenho':'Ações que quero comprar'}</b><div class="chips">${S[k].map(t=>`<span class="chip">${esc(t)}<button onclick="rm('${k}','${esc(t)}')" aria-label="remover ${esc(t)}">×</button></span>`).join('')||'<small>Nenhuma ainda</small>'}</div><input list="tk" placeholder="Digite o código (ex.: PETR4) e Enter" onkeydown="if(event.key=='Enter')add('${k}',this.value)"></div>`).join('');
 function add(k,v){const t=v.trim().toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');
  if(!S[k].includes(t))S[k].push(t);save();render()}
-function rm(k,t){S[k]=S[k].filter(x=>x!=t);save();render()}
+function rm(k,t){S[k]=S[k].filter(x=>x!=t);if(k=='own')delete S.hold[t];save();render()}
 
 /* ---------- views ---------- */
+const freeG=()=>(S.cash||0)-S.pos.filter(p=>p.open&&p.type=='PUT').reduce((s,p)=>s+p.strike*p.qty,0);
+const exps=()=>[...new Set(S.chain.map(o=>o.exp))].filter(e=>dd(e)>0).sort();
+function curV(){const es=exps();let v=S.sel[tab];if(v===undefined)v=es.find(e=>dd(e)>=7)||es[0]||'';return es.includes(v)?v:''}
+function vsel(){const es=exps();if(!es.length)return'';const v=curV();
+ return `<div class="card"><label style="margin-top:0">Vencimento a rankear</label><select onchange="S.sel['${tab}']=this.value;save();render()"><option value="">Todos os vencimentos</option>${es.map(e=>`<option value="${e}" ${e==v?'selected':''}>${fd(e)} (${dd(e)} dias)</option>`).join('')}</select></div>`}
+function vCart(){const used=S.cash-freeG(),fr=freeG();
+ return `<div class="card" style="margin-top:12px"><b>Garantia disponível</b><label>Dinheiro reservado para vender PUTs (R$)</label><input inputmode="decimal" value="${S.cash||''}" placeholder="0,00" onchange="setCash(this.value)">
+ <div class="g"><div><small>Em uso (PUTs abertas)</small>${R(used)}</div><div><small>Livre</small><b class="${fr>=0?'pos':'neg'}">${R(fr)}</b></div></div><small>Só para seu controle: o ranking não é limitado pela garantia.</small></div>
+ <h2>Ações na carteira</h2>`+(S.own.map(t=>`<div class="card r"><b>${esc(t)}</b><span class="mut">${S.spots[t]?R(S.spots[t].p):''}</span><input style="width:100px" type="number" min="0" step="100" value="${S.hold[t]||0}" onchange="setQty('${esc(t)}',this.value)" aria-label="quantidade de ${esc(t)}"><button class="sec" onclick="rm('own','${esc(t)}')">Remover</button></div>`).join('')||'<p class="note">Nenhuma ação ainda.</p>')+
+ `<div class="card"><label style="margin-top:0">Adicionar ação</label><div class="two"><input id="h_t" list="tk" placeholder="Código (ex.: PETR4)"><input id="h_q" type="number" step="100" placeholder="Quantidade"></div><button class="pri" style="margin-top:10px" onclick="addHold()">Adicionar</button></div>`}
+function addHold(){const t=$('#h_t').value.trim().toUpperCase(),q=parseInt($('#h_q').value)||0;if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');if(!S.own.includes(t))S.own.push(t);S.hold[t]=q;save();render()}
+const setQty=(t,v)=>{S.hold[t]=Math.max(0,parseInt(v)||0);save();render()};
+const setCash=v=>{S.cash=Math.max(0,num(v)||0);save();render()};
 function vPos(){const o=S.pos.filter(p=>p.open);
  let h=`<div class="r" style="margin-top:12px"><h2 style="margin:0">Posições abertas</h2><button class="sec" style="margin-left:auto" onclick="reg(-1)">+ Nova</button></div>`;
  if(!o.length)return h+'<p class="note">Nenhuma posição aberta. Registre pela sugestão ou pelo botão Nova.</p>';
@@ -160,9 +173,10 @@ function vHist(){const c=S.pos.filter(p=>!p.open).sort((a,b)=>b.end.localeCompar
 function render(){
  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
  L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
- if(tab=='div')h=lists()+sec('CALL coberta nas ações que você tem',sugg(S.own,'CALL'),empty)+sec('PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT'),empty);
- else if(tab=='cash')h='<p class="note" style="margin-top:12px">Aqui a ação é só o veículo: ranking por retorno até o vencimento (prêmio ÷ capital) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações que você tem.</p>'+sec('Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT'),...sugg(S.own,'CALL')].sort((a,b)=>b.score-a.score),empty);
- else h=tab=='pos'?vPos():vHist();
+ const v=curV(),vs=(tab=='div'||tab=='cash')?vsel():'',none='Sem opções para esse vencimento. Troque o vencimento ou atualize os dados.';
+ if(tab=='div')h=vs+lists()+sec('CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v),S.own.length?none:'Cadastre suas ações na aba Carteira.')+sec('PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT',v),S.want.length?none:'Cadastre acima as ações que quer comprar.');
+ else if(tab=='cash')h=vs+'<p class="note">Aqui a ação é só o veículo: ranking por retorno até o vencimento (prêmio ÷ capital) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações da sua carteira.</p>'+sec('Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT',v),...sugg(S.own,'CALL',v)].sort((a,b)=>b.score-a.score),none);
+ else h=tab=='cart'?vCart():tab=='pos'?vPos():vHist();
  $('#main').innerHTML=h;
  $('#tk').innerHTML=Object.keys(S.spots).sort().map(t=>`<option value="${t}">`).join('');
  $('#upd').textContent=S.eod?'Fechamento de '+fd(S.upd)+(dd(S.upd)<-4?' ⚠ desatualizado':''):S.upd?'Dados manuais de '+new Date(S.upd).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Carregando dados…'}
@@ -181,7 +195,9 @@ let cid=0;
 function openClose(id){cid=id;const p=S.pos.find(x=>x.id==id);$('#x_out').value='buy';$('#x_px').disabled=false;$('#x_px').value=p.cur;$('#d_close').showModal()}
 function doClose(){const p=S.pos.find(x=>x.id==cid),o=$('#x_out').value,b=o=='buy'?num($('#x_px').value):0;
  if(!(b>=0))return toast('Informe o preço da recompra');
- Object.assign(p,{open:false,out:o,buy:b,end:iso(new Date()),pl:(p.prem-b)*p.qty});save();$('#d_close').close();render();toast('Salvo no histórico')}
+ Object.assign(p,{open:false,out:o,buy:b,end:iso(new Date()),pl:(p.prem-b)*p.qty});let msg='Salvo no histórico';
+ if(o=='exe'&&p.type=='PUT'){if(/^[A-Z]{4}\d{1,2}$/.test(p.und)){if(!S.own.includes(p.und))S.own.push(p.und);S.hold[p.und]=(S.hold[p.und]||0)+p.qty;msg='Exercida: '+p.qty+' ações de '+p.und+' entraram na Carteira'}else msg='Salvo, mas sem o código do ativo não deu para atualizar a Carteira'}
+ save();$('#d_close').close();render();toast(msg)}
 function sync(){S.pos.forEach(p=>{if(p.open){const o=S.chain.find(c=>c.sym==p.sym);if(o&&o.prem>=0)p.cur=o.prem}})}
 
 /* ---------- dados ---------- */
@@ -225,7 +241,7 @@ function pasteTbl(){
  S.chain=S.chain.filter(o=>!us.has(o.under)).concat(ch);S.upd=new Date().toISOString();sync();save();$('#d_tbl').value='';$('#d_data').close();render();
  toast(ch.length+' opções importadas'+(bad?', '+bad+' linhas ignoradas':'')+(nos.length?'. Falta a cotação de '+nos.join(', ')+' (campo Cotações)':''))}
 function demo(){const base=[['PETR4',38.5],['VALE3',62],['BBAS3',27],['ITUB4',34],['BBDC4',13.2]],ex=iso(new Date(+today()+15*DAY)),exp=iso(new Date(+today()+27*DAY));
- S.own=['PETR4','VALE3'];S.want=['BBAS3','ITUB4','BBDC4'];S.spots={};S.chain=[];
+ S.own=['PETR4','VALE3'];S.hold={PETR4:300,VALE3:100};S.cash=S.cash||20000;S.want=['BBAS3','ITUB4','BBDC4'];S.spots={};S.chain=[];
  base.forEach(([u,p],j)=>{S.spots[u]={p,ex:u=='PETR4'?ex:''};
   [[.94,'PUT'],[.97,'PUT'],[.99,'PUT'],[1.01,'CALL'],[1.03,'CALL'],[1.06,'CALL']].forEach(([m,t],i)=>{const k=Math.round(p*m*2)/2;
    S.chain.push({sym:u.slice(0,4)+(t=='CALL'?'A':'M')+Math.round(k*10),under:u,type:t,strike:k,exp,prem:Math.max(.05,+(p*(.034-Math.abs(m-1)*.4)).toFixed(2)),vol:(i*7919+j*3571)%90000+1500})})});
