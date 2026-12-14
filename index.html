@@ -116,12 +116,12 @@ function sugg(list,type){
   const sp=S.spots[o.under],d=dd(o.exp),dist=(o.strike/sp.p-1)*100,
    y=o.prem/(type=='PUT'?o.strike:sp.p)*100,ym=y/Math.max(d,1)*30,liq=Math.min(1,Math.log10(o.vol+1)/5),
    exd=sp.ex?dd(sp.ex):-1,ex=exd>=0&&exd<=d;
-  return{...o,sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:ym*liq}
+  return{...o,sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:y*liq}
  }).filter(o=>o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(o.type=='CALL'?o.dist>=0:o.dist<=0)).sort((a,b)=>b.score-a.score)}
 
 function card(o,i){const put=o.type=='PUT';
  return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span></div>
- <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Ao mês</small><b class="pos">${P(o.ym)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence</small>${o.d} dias</div></div>
+ <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Retorno em ${o.d} dias</small><b class="pos">${P(o.y)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence em</small>${fd(o.exp)}</div></div>
  <div class="bar"><i style="width:${o.liq*100}%"></i></div>
  <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote`:''}</small>
  ${o.risk?`<p class="warn">⚠ Ex-dividendos em ${o.exd} dias com strike próximo do preço: exercício antecipado da CALL é possível.</p>`:o.ex?`<p class="note">Ex-dividendos em ${o.exd} dias, antes do vencimento.</p>`:''}
@@ -161,7 +161,7 @@ function render(){
  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
  L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
  if(tab=='div')h=lists()+sec('CALL coberta nas ações que você tem',sugg(S.own,'CALL'),empty)+sec('PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT'),empty);
- else if(tab=='cash')h='<p class="note" style="margin-top:12px">Aqui a ação é só o veículo: ranking por prêmio ao mês e liquidez, aceitando ser exercido ou não. CALL só aparece para ações que você tem.</p>'+sec('Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT'),...sugg(S.own,'CALL')].sort((a,b)=>b.score-a.score),empty);
+ else if(tab=='cash')h='<p class="note" style="margin-top:12px">Aqui a ação é só o veículo: ranking por retorno até o vencimento (prêmio ÷ capital) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações que você tem.</p>'+sec('Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT'),...sugg(S.own,'CALL')].sort((a,b)=>b.score-a.score),empty);
  else h=tab=='pos'?vPos():vHist();
  $('#main').innerHTML=h;
  $('#tk').innerHTML=Object.keys(S.spots).sort().map(t=>`<option value="${t}">`).join('');
