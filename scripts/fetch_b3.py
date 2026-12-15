@@ -1,5 +1,5 @@
 """Baixa o COTAHIST diario da B3 (gratis, fechamento) e gera data/market.json."""
-import io, json, sys, zipfile, urllib.request, urllib.error
+import io, json, re, sys, zipfile, urllib.request, urllib.error
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -17,6 +17,43 @@ def baixar(d):
         if e.code in (403, 404):
             return None
         raise
+
+def estilos(d, codigos):
+    """Estilo de exercicio (A=americana, E=europeia) de cada opcao, do
+    cadastro de instrumentos da B3 (IN{aammdd}.zip, BVBG.028). O COTAHIST
+    nao traz essa informacao. Se o arquivo nao vier, devolve {} e o app
+    segue sem estilo (nao quebra a atualizacao de precos)."""
+    url = f"https://www.b3.com.br/pesquisapregao/download?filelist=IN{d:%y%m%d}.zip"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            bruto = r.read()
+    except Exception as e:
+        print(f"aviso: sem cadastro de instrumentos ({e})")
+        return {}
+    pat = re.compile(rb"<TckrSymb>([^<]+)</TckrSymb>\s*<ExrcPric[^>]*>[^<]*</ExrcPric>\s*<OptnStyle>(AMER|EURO)</OptnStyle>")
+    achados = {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(bruto)) as z1:
+            interno = z1.read(z1.namelist()[0])  # zip dentro de zip
+        with zipfile.ZipFile(io.BytesIO(interno)) as z2:
+            nome = sorted(z2.namelist())[-1]  # snapshot mais recente do pregao
+            with z2.open(nome) as fh:
+                buf = b""
+                while True:
+                    pedaco = fh.read(1 << 20)
+                    if not pedaco:
+                        break
+                    buf += pedaco
+                    for cod, estilo in pat.findall(buf):
+                        cod = cod.decode()
+                        if cod in codigos:
+                            achados[cod] = "A" if estilo == b"AMER" else "E"
+                    buf = buf[-500:]
+    except Exception as e:
+        print(f"aviso: nao consegui ler o cadastro de instrumentos ({e})")
+        return {}
+    return achados
 
 def f(l, a, b):  # posicoes do layout oficial (base 1, inclusivas)
     return l[a - 1:b]
@@ -62,7 +99,8 @@ if __name__ == "__main__":
     m = parse(texto, d)
     if not m["chain"]:
         sys.exit("Arquivo lido, mas sem opcoes: confira o layout.")
+    m["styles"] = estilos(d, {o[0] for o in m["chain"]})
     m["date"] = d.isoformat()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(m, separators=(",", ":")))
-    print(f"{d}: {len(m['spots'])} ativos, {len(m['chain'])} opcoes")
+    print(f"{d}: {len(m['spots'])} ativos, {len(m['chain'])} opcoes, {len(m['styles'])} estilos")
