@@ -99,12 +99,13 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <div class="r"><button class="pri" onclick="doClose()">Encerrar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_close',0)">Cancelar</button></div></dialog>
 
 <dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
-<p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
+<p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Taxa:</b> prêmio ÷ strike, até o vencimento.<br><b>Estratégias:</b> filtros prontos por delta, posição (ATM/OTM), taxa mínima e, se você quiser, o prazo de 25–30 dias úteis (DU), a partir do seu resumo. Por padrão a estratégia usa o vencimento escolhido no seletor. As faixas de delta são aproximadas: 10–20% para 15%, 25–35% para 30%, 40–60% para 50%.<br><b>Vencimento "Todos":</b> com o seletor de vencimento em "Todos os vencimentos", a estratégia vale para qualquer vencimento. Aí as opções mais longas tendem a passar pelos filtros de taxa com mais facilidade.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
 <button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
 <script>
 const $=s=>document.querySelector(s),K='premio.v1',DAY=864e5;
-let S={cfg:{target:30,selic:14,itm:false,token:''},styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},want:[],spots:{},chain:[],pos:[],upd:''};
+let S={cfg:{target:30,selic:14,itm:false,token:''},est:{},estPz:false,styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},want:[],spots:{},chain:[],pos:[],upd:''};
 try{const v=JSON.parse(localStorage.getItem(K));if(v)S={...S,...v,cfg:{...S.cfg,...v.cfg}}}catch(e){}
+if(S.pz2!==1){S.estPz=false;S.pz2=1}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const R=n=>(+n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const P=n=>(+n).toFixed(1).replace('.',',')+'%';
@@ -122,18 +123,18 @@ let tab='div',L=[];
 const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
 
 /* ---------- ranking ---------- */
-function sugg(list,type,v){
+function sugg(list,type,v,est){const E=EST[est];if(E&&E.t!=type)return[];if(E&&S.estPz)v='';
  return S.chain.filter(o=>o.type==type&&list.includes(o.under)&&S.spots[o.under]).map(o=>{
   const sp=S.spots[o.under],d=dd(o.exp),dist=(o.strike/sp.p-1)*100,
-   y=o.prem/(type=='PUT'?o.strike:sp.p)*100,ym=y/Math.max(d,1)*30,liq=Math.min(1,Math.log10(o.vol+1)/5),
+   y=o.prem/o.strike*100,ym=y/Math.max(d,1)*30,liq=Math.min(1,Math.log10(o.vol+1)/5),
    exd=sp.ex?dd(sp.ex):-1,ex=exd>=0&&exd<=d;
   const gk=greeks(sp.p,o.strike,Math.max(d,1)/365,Math.log(1+(S.cfg.selic||14)/100),o.prem,type=='CALL'),ad=Math.abs(dist),mny=ad<=1?'ATM':((type=='CALL')==(dist<0)?'ITM':'OTM');
-  return{...o,iv:gk.iv,delta:gk.delta,mny,style:S.styles[o.sym]||S.styles[o.under]||'',sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:y*liq}
- }).filter(o=>(!v||o.exp==v)&&o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(S.cfg.itm||(o.type=='CALL'?o.dist>=-1:o.dist<=1))).sort((a,b)=>b.score-a.score)}
+  return{...o,du:du(o.exp),iv:gk.iv,delta:gk.delta,mny,style:S.styles[o.sym]||S.styles[o.under]||'',sp:sp.p,dist,y,ym,d,liq,exd,ex,risk:type=='CALL'&&ex&&dist<3,score:y*liq}
+ }).filter(o=>(!v||o.exp==v)&&o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(S.cfg.itm||(E&&E.m=='ATM/ITM')||(o.type=='CALL'?o.dist>=-1:o.dist<=1))&&(!E||estOk(o,E))).sort((a,b)=>b.score-a.score)}
 
 function card(o,i){const put=o.type=='PUT';
  return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span></div>
- <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Retorno em ${o.d} dias</small><b class="pos">${P(o.y)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence em</small>${fd(o.exp)}</div></div>
+ <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Taxa em ${o.d} dias</small><b class="pos">${P(o.y)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence em</small>${fd(o.exp)} <small style="display:inline">(${o.du} DU)</small></div></div>
  <div class="g"><div><small>Delta</small>${o.delta==null?'–':o.delta.toFixed(2).replace('.',',')}</div><div><small>Volatilidade</small>${o.iv==null?'–':Math.round(o.iv*100)+'%'}</div><div><small>Posição</small>${o.mny}</div><div><small>Estilo</small>${o.style=='A'?'🇺🇸 Americana':o.style=='E'?'🇪🇺 Europeia':'❔ A confirmar'}</div></div>
  <div class="bar"><i style="width:${o.liq*100}%"></i></div>
  <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote${S.cash>0?` · sua garantia livre cobre ${Math.max(0,Math.floor(freeG()/(o.strike*100)))} lote(s)`:''}`:` · você tem ${S.hold[o.under]||0} ações (${Math.floor((S.hold[o.under]||0)/100)} lote(s))`}</small>
@@ -153,17 +154,40 @@ function rm(k,t){S[k]=S[k].filter(x=>x!=t);if(k=='own')delete S.hold[t];save();r
 const N=x=>{const t=1/(1+.2316419*Math.abs(x)),p=.3989423*Math.exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
 function greeks(S0,K,T,r,pr,call){const f=v=>{const sd=v*Math.sqrt(T),d1=(Math.log(S0/K)+(r+v*v/2)*T)/sd,d2=d1-sd;return{p:call?S0*N(d1)-K*Math.exp(-r*T)*N(d2):K*Math.exp(-r*T)*N(-d2)-S0*N(-d1),d:call?N(d1):N(d1)-1}};
  let lo=.01,hi=4;if(!(pr>=f(lo).p&&pr<=f(hi).p))return{iv:null,delta:null};for(let i=0;i<40;i++){const m=(lo+hi)/2;f(m).p<pr?lo=m:hi=m}const v=(lo+hi)/2;return{iv:v,delta:f(v).d}}
-const MET={score:['Pontuação (padrão)',o=>o.score,-1],y:['Retorno no período (maior)',o=>o.y,-1],prem:['Prêmio em R$ (maior)',o=>o.prem,-1],vol:['Liquidez (mais negócios)',o=>o.vol,-1],dist:['Distância do strike (menor)',o=>Math.abs(o.dist),1],d:['Vencimento (mais próximo)',o=>o.d,1],dl:['Delta em módulo (menor)',o=>o.delta==null?9:Math.abs(o.delta),1],dh:['Delta em módulo (maior)',o=>o.delta==null?-1:Math.abs(o.delta),-1],vh:['Volatilidade (maior)',o=>o.iv==null?-1:o.iv,-1],vl:['Volatilidade (menor)',o=>o.iv==null?99:o.iv,1]};
+const MET={score:['Pontuação (padrão)',o=>o.score,-1],y:['Taxa: prêmio ÷ strike (maior)',o=>o.y,-1],prem:['Prêmio em R$ (maior)',o=>o.prem,-1],vol:['Liquidez (mais negócios)',o=>o.vol,-1],dist:['Distância do strike (menor)',o=>Math.abs(o.dist),1],d:['Vencimento (mais próximo)',o=>o.d,1],dl:['Delta em módulo (menor)',o=>o.delta==null?9:Math.abs(o.delta),1],dh:['Delta em módulo (maior)',o=>o.delta==null?-1:Math.abs(o.delta),-1],vh:['Volatilidade (maior)',o=>o.iv==null?-1:o.iv,-1],vl:['Volatilidade (menor)',o=>o.iv==null?99:o.iv,1]};
 let openMenu='';
 const menuT=(id,o)=>{if(o)openMenu=id;else if(openMenu==id)openMenu=''};
 function mq(i){i.nextElementSibling.querySelectorAll('label').forEach(l=>l.style.display=l.textContent.toUpperCase().includes(i.value.toUpperCase())?'':'none')}
 function tg(id,t,on){const q=`.mlist[data-id="${id}"]`,o=document.querySelector(q),st=o?o.scrollTop:0,a=new Set(S.flt[id]||[]);on?a.add(t):a.delete(t);S.flt[id]=[...a];save();openMenu=id;render();const n=document.querySelector(q);if(n)n.scrollTop=st}
-function secF(id,t,all,empty){let h=`<h2>${t}</h2>`;if(!all.length)return h+`<p class="note">${empty}</p>`;
- const tk=[...new Set([...(id=='dc'?S.own:id=='dp'?S.want:[]),...all.map(o=>o.under)])].sort(),f=(S.flt[id]||[]).filter(x=>tk.includes(x)),k=MET[S.ord[id]]?S.ord[id]:'score',m=MET[k];
- let a=f.length?all.filter(o=>f.includes(o.under)):all;a=[...a].sort((x,y)=>(m[1](x)-m[1](y))*m[2]);
+const HOL=new Set(['2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-20','2027-12-24','2027-12-25','2027-12-31']);
+function du(e){let n=0;const d=today(),x=new Date(e+'T00:00:00');while(d<x){d.setDate(d.getDate()+1);const w=d.getDay();if(w>0&&w<6&&!HOL.has(iso(d)))n++}return n}
+const EST={
+ aporte:{n:'Substituição de aporte (on fire)',t:'PUT',dl:[.4,.6],m:'ATM'},
+ caixaC:{n:'Remuneração de caixa conservadora',t:'PUT',dl:[.1,.2],m:'OTM'},
+ caixaA:{n:'Remuneração de caixa arrojada',t:'PUT',dl:[.25,.35],m:'OTM'},
+ revCall:{n:'Reversão de exercício em venda de CALL',t:'PUT',m:'ATM'},
+ divC:{n:'Dividendos sintéticos conservadores',t:'CALL',dl:[.1,.2],m:'OTM',tx:.5,tr:'0,50%'},
+ divA:{n:'Dividendos sintéticos arrojados',t:'CALL',dl:[.25,.35],m:'OTM',tx:1.5,tr:'1,5% a 2,0%'},
+ venda:{n:'Substituição de venda (on fire)',t:'CALL',dl:[.4,.6],m:'ATM'},
+ vo:{n:'Venda do Vô Veio',t:'CALL',dl:[0,.1],m:'OTM',tx:.2,tr:'0,2% a 0,3%'},
+ taxa:{n:'Operação de taxa',t:'CALL',dl:[.4,.6],m:'ATM/ITM',tx:3,tr:'3% a 6%'},
+ revPut:{n:'Reversão de exercício em venda de PUT',t:'CALL',m:'ATM'}};
+function estOk(o,E){const ad=o.delta==null?null:Math.abs(o.delta);
+ if(E.dl&&(ad==null||ad<E.dl[0]||ad>E.dl[1]))return false;
+ if(E.m=='ATM'&&o.mny!='ATM'||E.m=='OTM'&&o.mny!='OTM'||E.m=='ATM/ITM'&&o.mny=='OTM')return false;
+ if(E.tx&&o.y<E.tx)return false;
+ return !S.estPz||(o.du>=25&&o.du<=30)}
+const estInfo=E=>`<p class="note"><b>${E.n}</b> · ${E.dl?(E.dl[0]==0?'delta até '+Math.round(E.dl[1]*100)+'%':'delta '+Math.round(E.dl[0]*100)+'–'+Math.round(E.dl[1]*100)+'%'):'sem delta definido'} · ${E.m=='ATM/ITM'?'ATM ou ITM':E.m}${E.tx?' · taxa mínima '+String(E.tx).replace('.',',')+'%'+(E.tr?' (esperada '+E.tr+')':''):''}<br><label class="ck"><input type="checkbox" ${S.estPz?'checked':''} onchange="S.estPz=this.checked;save();render()"> Limitar ao prazo do resumo (25–30 dias úteis); ignora o vencimento escolhido acima</label></p>`;
+function secF(id,t,all,empty){let h=`<h2>${t}</h2>`;const e=S.est[id]||'',E=EST[e];
+ if(!all.length&&!E)return h+`<p class="note">${empty}</p>`;
+ const tk=[...new Set([...(id=='dc'?S.own:id=='dp'?S.want:[]),...all.map(o=>o.under)])].sort(),f=(S.flt[id]||[]).filter(x=>tk.includes(x)),k=MET[S.ord[id]]?S.ord[id]:'score',m=MET[k],ty=id=='dc'?['CALL']:id=='dp'?['PUT']:['PUT','CALL'];
  h+=`<div class="bar2"><details class="menu" ${openMenu==id?'open':''} ontoggle="menuT('${id}',this.open)"><summary>Filtrar${f.length?' ('+f.length+')':''}</summary><div class="mp"><input placeholder="Buscar ação" oninput="mq(this)"><div class="mlist" data-id="${id}">${tk.map(x=>`<label class="ck"><input type="checkbox" ${f.includes(x)?'checked':''} onchange="tg('${id}','${x}',this.checked)"> ${x}</label>`).join('')}</div><button class="sec" onclick="S.flt['${id}']=[];save();render()">Mostrar todas</button></div></details>
+ <select class="ord" aria-label="Estratégia" onchange="S.est['${id}']=this.value;save();render()"><option value="">Estratégia: sem estratégia</option>${ty.map(x=>`<optgroup label="${x}">${Object.entries(EST).filter(([q,v])=>v.t==x).map(([q,v])=>`<option value="${q}" ${q==e?'selected':''}>${v.n}</option>`).join('')}</optgroup>`).join('')}</select>
  <select class="ord" aria-label="Ordenar" onchange="S.ord['${id}']=this.value;save();render()">${Object.entries(MET).map(([q,v])=>`<option value="${q}" ${q==k?'selected':''}>Ordenar: ${v[0]}</option>`).join('')}</select></div>`;
- if(!a.length)return h+'<p class="note">Nenhuma opção para as ações escolhidas neste vencimento.</p>';
+ if(E)h+=estInfo(E);
+ if(!all.length)return h+`<p class="note">Nenhuma opção atende a esta estratégia${S.estPz?' no prazo de 25–30 dias úteis. Vencimentos disponíveis: '+(exps().map(x=>du(x)+' DU').join(', ')||'nenhum')+'. Desmarque "Limitar ao prazo" para usar o vencimento escolhido.':'.'}</p>`;
+ let a=f.length?all.filter(o=>f.includes(o.under)):all;a=[...a].sort((x,y)=>(m[1](x)-m[1](y))*m[2]);
+ if(!a.length)return h+'<p class="note">Nenhuma opção para as ações escolhidas.</p>';
  return h+`<small style="margin-bottom:4px">Mostrando ${Math.min(15,a.length)} de ${a.length} opções</small>`+a.slice(0,15).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
 const freeG=()=>(S.cash||0)-S.pos.filter(p=>p.open&&p.type=='PUT').reduce((s,p)=>s+p.strike*p.qty,0);
 const exps=()=>[...new Set(S.chain.map(o=>o.exp))].filter(e=>dd(e)>0).sort();
@@ -202,8 +226,8 @@ function render(){
  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
  L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
  const v=curV(),vs=(tab=='div'||tab=='cash')?vsel():'',none='Sem opções para esse vencimento. Troque o vencimento ou atualize os dados.';
- if(tab=='div')h=vs+lists()+secF('dc','CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v),S.own.length?none:'Cadastre suas ações na aba Carteira.')+secF('dp','PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT',v),S.want.length?none:'Cadastre acima as ações que quer comprar.');
- else if(tab=='cash')h=vs+'<p class="note">Aqui a ação é só o veículo: ranking por retorno até o vencimento (prêmio ÷ capital) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações da sua carteira.</p>'+secF('cash','Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT',v),...sugg(S.own,'CALL',v)],none);
+ if(tab=='div')h=vs+lists()+secF('dc','CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v,S.est.dc),S.own.length?none:'Cadastre suas ações na aba Carteira.')+secF('dp','PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT',v,S.est.dp),S.want.length?none:'Cadastre acima as ações que quer comprar.');
+ else if(tab=='cash')h=vs+'<p class="note">Aqui a ação é só o veículo: ranking por taxa (prêmio ÷ strike) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações da sua carteira.</p>'+secF('cash','Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT',v,S.est.cash),...sugg(S.own,'CALL',v,S.est.cash)],none);
  else h=tab=='cart'?vCart():tab=='pos'?vPos():vHist();
  $('#main').innerHTML=h;
  $('#tk').innerHTML=Object.keys(S.spots).sort().map(t=>`<option value="${t}">`).join('');
