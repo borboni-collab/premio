@@ -54,6 +54,9 @@ dialog::backdrop{background:#0008}
 .mlist{max-height:190px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px;margin:8px 0}
 .ck{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:var(--fg)}.ck input{width:auto}
 .ord{width:auto;flex:1;min-width:190px;border-color:var(--acc);color:var(--acc);font-weight:600}
+.sem{border:0;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;color:#fff;cursor:pointer}
+.sV{background:#15803d}.sA{background:#facc15;color:#1a1a1a}.sR{background:#dc2626}
+.sN{background:var(--line);color:var(--mut);cursor:default}
 footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-size:12px}
 </style>
 </head>
@@ -77,6 +80,8 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <dialog id="d_cfg"><h3 style="margin:0 0 4px">Ajustes</h3>
 <label>Avisar quando o prêmio cair (%)</label><input id="c_t" type="number" min="1" max="99">
 <label>Taxa de juros anual, Selic (%), usada no cálculo de delta e volatilidade</label><input id="c_r" type="number" step="0.25" min="0" max="50">
+<label>Semáforo: nota mínima para verde (barata)</label><input id="c_sv" type="number" min="1" max="100">
+<label>Semáforo: nota mínima para amarelo (justa); abaixo disso, vermelho (cara)</label><input id="c_sa" type="number" min="1" max="100">
 <label class="ck" style="margin-top:12px"><input type="checkbox" id="c_i"> Mostrar opções ITM (dentro do dinheiro) no ranking</label>
 <label>Estilo das opções: cole a tabela da B3 (ticker e Americano/Europeu)</label><textarea id="c_s" rows="3" placeholder="PETR4;Americano"></textarea><small id="c_sn"></small>
 <label>Token da API OpLab (opcional, só neste aparelho)</label><input id="c_k" type="password" autocomplete="off">
@@ -99,11 +104,11 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <div class="r"><button class="pri" onclick="doClose()">Encerrar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_close',0)">Cancelar</button></div></dialog>
 
 <dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
-<p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Taxa:</b> prêmio ÷ strike, até o vencimento.<br><b>Estratégias:</b> filtros prontos por delta, posição (ATM/OTM), taxa mínima e, se você quiser, o prazo de 25–30 dias úteis (DU), a partir do seu resumo. Por padrão a estratégia usa o vencimento escolhido no seletor. As faixas de delta são aproximadas: 10–20% para 15%, 25–35% para 30%, 40–60% para 50%.<br><b>Vencimento "Todos":</b> com o seletor de vencimento em "Todos os vencimentos", a estratégia vale para qualquer vencimento. Aí as opções mais longas tendem a passar pelos filtros de taxa com mais facilidade.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
+<p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Semáforo:</b> nota de 0 a 100 montada pelo robô a partir de dados da CVM e da B3: preço 50% (múltiplos comparados com o histórico de 5 anos da própria ação e com o setor), qualidade 30% (ROE, margem, consistência do lucro) e solidez 20% (dívida; capital nos bancos). Verde a partir de 65, amarelo de 40 a 64, vermelho abaixo (editável em Ajustes). Travas: prejuízo recente, dívida líquida/EBITDA acima de 3,5x (exceto elétricas, saneamento e bancos) ou ROE abaixo de 5% por 3 anos tornam a ação vermelha ("Armadilha*"). É um apoio, não uma verdade: usa balanços anuais (defasados) e aproximações, e não é recomendação de investimento.<br><b>Taxa:</b> prêmio ÷ strike, até o vencimento.<br><b>Estratégias:</b> filtros prontos por delta, posição (ATM/OTM), taxa mínima e, se você quiser, o prazo de 25–30 dias úteis (DU), a partir do seu resumo. Por padrão a estratégia usa o vencimento escolhido no seletor. As faixas de delta são aproximadas: 10–20% para 15%, 25–35% para 30%, 40–60% para 50%.<br><b>Vencimento "Todos":</b> com o seletor de vencimento em "Todos os vencimentos", a estratégia vale para qualquer vencimento. Aí as opções mais longas tendem a passar pelos filtros de taxa com mais facilidade.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
 <button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
 <script>
 const $=s=>document.querySelector(s),K='premio.v1',DAY=864e5;
-let S={cfg:{target:30,selic:14,itm:false,token:''},est:{},estPz:false,styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},want:[],spots:{},chain:[],pos:[],upd:''};
+let S={cfg:{target:30,selic:14,itm:false,sv:65,sa:40,token:''},fund:{},est:{},estPz:false,styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},want:[],spots:{},chain:[],pos:[],upd:''};
 try{const v=JSON.parse(localStorage.getItem(K));if(v)S={...S,...v,cfg:{...S.cfg,...v.cfg}}}catch(e){}
 if(S.pz2!==1){S.estPz=false;S.pz2=1}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
@@ -117,7 +122,7 @@ const dd=s=>Math.round((new Date(s+'T00:00:00')-today())/DAY);
 const fd=s=>new Date(s+'T00:00:00').toLocaleDateString('pt-BR');
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)}
 function dlg(id,open=1){const d=$('#'+id);if(!open)return d.close();
- if(id=='d_cfg'){$('#c_t').value=S.cfg.target;$('#c_r').value=S.cfg.selic;$('#c_i').checked=!!S.cfg.itm;$('#c_s').value='';$('#c_sn').textContent=Object.keys(S.styles).length+' estilos cadastrados';$('#c_k').value=S.cfg.token}d.showModal()}
+ if(id=='d_cfg'){$('#c_t').value=S.cfg.target;$('#c_r').value=S.cfg.selic;$('#c_i').checked=!!S.cfg.itm;$('#c_sv').value=S.cfg.sv;$('#c_sa').value=S.cfg.sa;$('#c_s').value='';$('#c_sn').textContent=Object.keys(S.styles).length+' estilos cadastrados';$('#c_k').value=S.cfg.token}d.showModal()}
 
 let tab='div',L=[];
 const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
@@ -133,14 +138,14 @@ function sugg(list,type,v,est){const E=EST[est];if(E&&E.t!=type)return[];if(E&&S
  }).filter(o=>(!v||o.exp==v)&&o.d>0&&o.prem>0&&o.vol>=10&&Math.abs(o.dist)<=15&&(S.cfg.itm||(E&&E.m=='ATM/ITM')||(o.type=='CALL'?o.dist>=-1:o.dist<=1))&&(!E||estOk(o,E))).sort((a,b)=>b.score-a.score)}
 
 function card(o,i){const put=o.type=='PUT';
- return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span></div>
+ return `<div class="card"><div class="r"><b>${esc(o.sym)}</b><span class="tag ${put?'p':'c'}">${put?'PUT garantida':'CALL coberta'}</span><span class="mut">${esc(o.under)} ${R(o.sp)}</span>${sem(o.under)}</div><p class="note svm" hidden>${esc((S.fund[o.under]||{}).m||'Sem dados de fundamentos para esta ação.')}</p>
  <div class="g"><div><small>Prêmio</small>${R(o.prem)}</div><div><small>Taxa em ${o.d} dias</small><b class="pos">${P(o.y)}</b></div><div><small>Strike</small>${R(o.strike)} <small style="display:inline">(${o.dist>0?'+':''}${P(o.dist)})</small></div><div><small>Vence em</small>${fd(o.exp)} <small style="display:inline">(${o.du} DU)</small></div></div>
  <div class="g"><div><small>Delta</small>${o.delta==null?'–':o.delta.toFixed(2).replace('.',',')}</div><div><small>Volatilidade</small>${o.iv==null?'–':Math.round(o.iv*100)+'%'}</div><div><small>Posição</small>${o.mny}</div><div><small>Estilo</small>${o.style=='A'?'🇺🇸 Americana':o.style=='E'?'🇪🇺 Europeia':'❔ A confirmar'}</div></div>
  <div class="bar"><i style="width:${o.liq*100}%"></i></div>
  <small>Liquidez: ${Math.round(o.vol).toLocaleString('pt-BR')} negócios${put?` · se exercida, você compra a ${R(o.strike-o.prem)} · garantia ${R(o.strike*100)} por lote${S.cash>0?` · sua garantia livre cobre ${Math.max(0,Math.floor(freeG()/(o.strike*100)))} lote(s)`:''}`:` · você tem ${S.hold[o.under]||0} ações (${Math.floor((S.hold[o.under]||0)/100)} lote(s))`}</small>
  ${o.risk?`<p class="warn">⚠ Ex-dividendos em ${o.exd} dias com strike próximo do preço: exercício antecipado da CALL é possível.</p>`:o.ex?`<p class="note">Ex-dividendos em ${o.exd} dias, antes do vencimento.</p>`:''}
  <details class="note"><summary>E se...?</summary>${put?`Se a ação ficar acima de ${R(o.strike)} no vencimento: a opção vira pó e você fica com os ${R(o.prem*100)} por lote. Se cair abaixo e você for exercido: compra a ${R(o.strike)}, com custo efetivo de ${R(o.strike-o.prem)}, mesmo que o mercado esteja mais baixo.`:`Se a ação ficar abaixo de ${R(o.strike)}: você fica com a ação e com o prêmio. Se subir acima: você vende a ${R(o.strike)} e o ganho máximo é ${R((o.strike-o.sp+o.prem)*100)} por lote, sem participar da alta além disso.`}</details>
- <button class="pri" onclick="reg(${i})">Registrar venda</button></div>`}
+ ${cross(o)}${btn(o,i)}</div>`}
 
 function sec(t,a,empty){let h=`<h2>${t}</h2>`;if(!a.length)return h+`<p class="note">${empty}</p>`;
  return h+a.slice(0,12).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
@@ -189,6 +194,20 @@ function secF(id,t,all,empty){let h=`<h2>${t}</h2>`;const e=S.est[id]||'',E=EST[
  let a=f.length?all.filter(o=>f.includes(o.under)):all;a=[...a].sort((x,y)=>(m[1](x)-m[1](y))*m[2]);
  if(!a.length)return h+'<p class="note">Nenhuma opção para as ações escolhidas.</p>';
  return h+`<small style="margin-bottom:4px">Mostrando ${Math.min(15,a.length)} de ${a.length} opções</small>`+a.slice(0,15).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
+const IGN={};
+function svc(tk){const f=S.fund[tk];if(!f)return null;const t=f.t&&f.t.length;return{f,t,c:t?'R':f.n>=S.cfg.sv?'V':f.n>=S.cfg.sa?'A':'R'}}
+function sem(tk){const x=svc(tk);if(!x)return`<span class="sem sN" title="Sem dados de fundamentos">–</span>`;
+ return `<button class="sem s${x.c}" onclick="svt(this,'${tk}')" title="Toque para ver o motivo">${x.f.n} · ${x.t?'Armadilha':{V:'Barata',A:'Justa',R:'Cara'}[x.c]}${x.t?'*':''}</button>`}
+function svt(b,tk){const m=b.closest('.card').querySelector('.svm');if(m)m.hidden=!m.hidden;else toast((S.fund[tk]||{}).m||'Sem dados')}
+function cross(o){const x=svc(o.under);if(!x)return'';let h='';
+ if(x.c=='R'&&o.ym>=3)h+='<p class="warn">Prêmio alto costuma refletir risco.</p>';
+ if(o.type=='PUT'&&x.c=='R'&&!IGN[o.under])h+='<p class="warn">PUT bloqueada: '+(x.t?'há uma trava de risco nesta ação.':'a nota está abaixo do corte do semáforo.')+' Toque no semáforo para ver o motivo.</p>';
+ if(o.type=='CALL'&&x.c=='V'){const m=S.chain.filter(c=>c.under==o.under&&c.exp==o.exp&&c.type=='CALL'&&c.prem>0&&c.vol>=10&&c.strike>=o.strike+.03*o.sp).sort((a,b)=>a.strike-b.strike)[0];
+  h+='<p class="note">Ação com múltiplos abaixo do histórico: vender CALL pode fazer você perder a alta.'+(m?` Uma opção: strike mais afastado ${R(m.strike)} (prêmio ${R(m.prem)}).`:' Considere um strike mais afastado.')+'</p>'}
+ if(o.type=='CALL'&&x.c=='R')h+='<p class="note">Ação com nota baixa: vender CALL mais perto do preço é coerente.</p>';
+ return h}
+function btn(o,i){const x=svc(o.under);return o.type=='PUT'&&x&&x.c=='R'&&!IGN[o.under]?`<button class="sec" onclick="IGN['${o.under}']=1;render()">Ignorar mesmo assim</button>`:`<button class="pri" onclick="reg(${i})">Registrar venda</button>`}
+async function loadFund(){try{const r=await fetch('data/fundamentos.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();S.fund=j.acoes;S.fundDate=j.date;save();render()}catch(e){}}
 const freeG=()=>(S.cash||0)-S.pos.filter(p=>p.open&&p.type=='PUT').reduce((s,p)=>s+p.strike*p.qty,0);
 const exps=()=>[...new Set(S.chain.map(o=>o.exp))].filter(e=>dd(e)>0).sort();
 function curV(){const es=exps();let v=S.sel[tab];if(v===undefined)v=es.find(e=>dd(e)>=7)||es[0]||'';return es.includes(v)?v:''}
@@ -197,7 +216,7 @@ function vsel(){const es=exps();if(!es.length)return'';const v=curV();
 function vCart(){const used=S.cash-freeG(),fr=freeG();
  return `<div class="card" style="margin-top:12px"><b>Garantia disponível</b><label>Dinheiro reservado para vender PUTs (R$)</label><input inputmode="decimal" value="${S.cash||''}" placeholder="0,00" onchange="setCash(this.value)">
  <div class="g"><div><small>Em uso (PUTs abertas)</small>${R(used)}</div><div><small>Livre</small><b class="${fr>=0?'pos':'neg'}">${R(fr)}</b></div></div><small>Só para seu controle: o ranking não é limitado pela garantia.</small></div>
- <h2>Ações na carteira</h2>`+(S.own.map(t=>`<div class="card r"><b>${esc(t)}</b><span class="mut">${S.spots[t]?R(S.spots[t].p):''}</span><input style="width:100px" type="number" min="0" step="100" value="${S.hold[t]||0}" onchange="setQty('${esc(t)}',this.value)" aria-label="quantidade de ${esc(t)}"><button class="sec" onclick="rm('own','${esc(t)}')">Remover</button></div>`).join('')||'<p class="note">Nenhuma ação ainda.</p>')+
+ <h2>Ações na carteira</h2>`+(S.own.map(t=>`<div class="card r"><b>${esc(t)}</b><span class="mut">${S.spots[t]?R(S.spots[t].p):''}</span>${sem(t)}<input style="width:100px" type="number" min="0" step="100" value="${S.hold[t]||0}" onchange="setQty('${esc(t)}',this.value)" aria-label="quantidade de ${esc(t)}"><button class="sec" onclick="rm('own','${esc(t)}')">Remover</button></div>`).join('')||'<p class="note">Nenhuma ação ainda.</p>')+
  `<div class="card"><label style="margin-top:0">Adicionar ação</label><div class="two"><input id="h_t" list="tk" placeholder="Código (ex.: PETR4)"><input id="h_q" type="number" step="100" placeholder="Quantidade"></div><button class="pri" style="margin-top:10px" onclick="addHold()">Adicionar</button></div>`}
 function addHold(){const t=$('#h_t').value.trim().toUpperCase(),q=parseInt($('#h_q').value)||0;if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');if(!S.own.includes(t))S.own.push(t);S.hold[t]=q;save();render()}
 const setQty=(t,v)=>{S.hold[t]=Math.max(0,parseInt(v)||0);save();render()};
@@ -301,7 +320,7 @@ function demo(){const base=[['PETR4',38.5],['VALE3',62],['BBAS3',27],['ITUB4',34
 
 /* ---------- ajustes / backup ---------- */
 function saveCfg(){const t=num($('#c_t').value);if(!(t>=1&&t<=99))return toast('Use um valor entre 1 e 99');
- S.cfg.target=t;S.cfg.selic=num($('#c_r').value)||14;S.cfg.itm=$('#c_i').checked;
+ S.cfg.target=t;S.cfg.selic=num($('#c_r').value)||14;S.cfg.itm=$('#c_i').checked;{const v=num($('#c_sv').value),a=num($('#c_sa').value);if(v>a&&a>0){S.cfg.sv=v;S.cfg.sa=a}else toast('No semáforo, o verde precisa ser maior que o amarelo')}
  $('#c_s').value.split('\n').forEach(l=>{const t=(l.toUpperCase().match(/\b[A-Z]{4}(?=[A-Z0-9]*\d)[A-Z0-9]{1,9}\b/)||[])[0],e=/AMERIC/i.test(l)?'A':/EUROP/i.test(l)?'E':'';if(t&&e)S.styles[t]=e});S.cfg.token=$('#c_k').value.trim();save();$('#d_cfg').close();render()}
 function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
 function backup(){const c={...S,cfg:{...S.cfg,token:''}};dl('premio-backup.json',JSON.stringify(c),'application/json')}
@@ -313,7 +332,7 @@ async function loadMarket(){try{const r=await fetch('data/market.json',{cache:'n
  for(const[t,p]of Object.entries(m.spots))sp[t]={p,ex:(S.spots[t]||{}).ex||''};
  S.spots=sp;S.chain=m.chain.map(([sym,under,type,strike,exp,prem,vol])=>({sym,under,type:type=='P'?'PUT':'CALL',strike,exp,prem,vol}));
  if(m.styles)Object.assign(S.styles,m.styles);S.upd=m.date;S.eod=1;sync();save();render()}catch(e){if(S.eod)toast('Sem conexão: mostrando o último fechamento salvo')}}
-render();loadMarket();
+render();loadMarket().then(loadFund);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
