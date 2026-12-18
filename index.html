@@ -57,6 +57,8 @@ dialog::backdrop{background:#0008}
 .sem{border:0;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;color:#fff;cursor:pointer}
 .sV{background:#15803d}.sA{background:#facc15;color:#1a1a1a}.sR{background:#dc2626}
 .sN{background:var(--line);color:var(--mut);cursor:default}
+.star{border:0;background:none;font-size:22px;cursor:pointer;padding:2px 6px;line-height:1}
+.tklink{border:0;background:none;font:inherit;font-weight:700;cursor:pointer;padding:0;color:inherit}
 footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-size:12px}
 </style>
 </head>
@@ -109,6 +111,9 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <div id="fav_list" class="chips" style="margin-top:12px"></div>
 <button class="sec" style="margin-top:8px" onclick="dlg('d_fav',0)">Fechar</button></dialog>
 
+<dialog id="d_acao"><div id="acao_body"></div>
+<button class="sec" style="margin-top:10px" onclick="dlg('d_acao',0)">Fechar</button></dialog>
+
 <dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
 <p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Semáforo:</b> nota de 0 a 100 montada pelo robô a partir de dados da CVM e da B3: preço 50% (múltiplos comparados com o histórico de 5 anos da própria ação e com o setor), qualidade 30% (ROE, margem, consistência do lucro) e solidez 20% (dívida; capital nos bancos). Verde a partir de 65, amarelo de 40 a 64, vermelho abaixo (editável em Ajustes). Travas: prejuízo recente, dívida líquida/EBITDA acima de 3,5x (exceto elétricas, saneamento e bancos) ou ROE abaixo de 5% por 3 anos tornam a ação vermelha ("Armadilha*"). É um apoio, não uma verdade: usa balanços anuais (defasados) e aproximações, e não é recomendação de investimento.<br><b>Taxa:</b> prêmio ÷ strike, até o vencimento.<br><b>Estratégias:</b> filtros prontos por delta, posição (ATM/OTM), taxa mínima e, se você quiser, o prazo de 25–30 dias úteis (DU), a partir do seu resumo. Por padrão a estratégia usa o vencimento escolhido no seletor. As faixas de delta são aproximadas: 10–20% para 15%, 25–35% para 30%, 40–60% para 50%.<br><b>Vencimento "Todos":</b> com o seletor de vencimento em "Todos os vencimentos", a estratégia vale para qualquer vencimento. Aí as opções mais longas tendem a passar pelos filtros de taxa com mais facilidade.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
 <button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
@@ -137,7 +142,7 @@ function openFav(){favList();$('#fav_t').value='';dlg('d_fav');setTimeout(()=>$(
 function addFav(){const t=$('#fav_t').value.trim().toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');
  if(!S.fav.includes(t))S.fav.push(t);save();$('#fav_t').value='';favList();render()}
 function rmFav(t){S.fav=S.fav.filter(x=>x!=t);save();favList();render()}
-const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
+const tabs=[['div','CALL'],['cash','PUT'],['acoes','Ações'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
 
 /* ---------- ranking ---------- */
 function sugg(list,type,v,est){const E=EST[est];if(E&&E.t!=type)return[];if(E&&S.estPz)v='';
@@ -259,13 +264,41 @@ function vHist(){const c=S.pos.filter(p=>!p.open).sort((a,b)=>b.end.localeCompar
  c.map(p=>`<div class="card"><div class="r"><b>${esc(p.sym)}</b><span class="tag ${p.type=='PUT'?'p':'c'}">${p.type}</span><span class="mut">${fd(p.date)} → ${fd(p.end)}</span></div>
  <div class="g"><div><small>Prêmio</small>${R(p.prem)}</div><div><small>Saída</small>${p.out=='buy'?'Recompra '+R(p.buy):p.out=='exp'?'Venceu sem valor':'Exercido'}</div><div><small>Resultado</small><b class="${p.pl>=0?'pos':'neg'}">${R(p.pl)}</b></div><div><small>Sobre o strike</small>${P(p.pl/(p.strike*p.qty)*100)}</div></div></div>`).join('')}
 
+function tgFav(t){S.fav=S.fav.includes(t)?S.fav.filter(x=>x!=t):[...S.fav,t];save();render()}
+const fmtX=v=>v==null?'–':(+v).toFixed(2).replace('.',',');
+function analise(tk){const f=S.fund[tk];if(!f)return'Sem dados de fundamentos para esta ação na base da CVM, então ela fica sem nota no semáforo.';
+ const x=svc(tk),partes=[];
+ partes.push(x.t?'A ação está marcada como armadilha: '+f.t.join('; ')+'. Por isso a nota fica vermelha mesmo se o preço parecer atrativo.'
+  :x.c=='V'?'Pelos números, a ação está barata em relação ao próprio histórico e ao setor.'
+  :x.c=='A'?'Pelos números, o preço está justo: nem pechincha, nem caro em relação ao histórico.'
+  :'Pelos números, a ação está cara em relação ao próprio histórico e ao setor.');
+ partes.push('Preço '+(f.p>=65?'atrativo':f.p>=40?'neutro':'esticado')+' ('+f.p+'/100), qualidade '+(f.q>=65?'boa':f.q>=40?'mediana':'fraca')+' ('+f.q+'/100) e solidez '+(f.s>=65?'confortável':f.s>=40?'aceitável':'apertada')+' ('+f.s+'/100).');
+ if(f.m)partes.push('Resumo do robô: '+f.m+'.');
+ partes.push('É um apoio baseado em balanços anuais da CVM, não uma recomendação de investimento.');
+ return partes.join(' ')}
+function openAcao(tk){const f=S.fund[tk],x=svc(tk),i=(f&&f.i)||{};
+ $('#acao_body').innerHTML=`<div class="r"><h3 style="margin:0">${esc(tk)}</h3>${sem(tk)}<span class="mut">${S.spots[tk]?R(S.spots[tk].p):''}</span><button class="star" style="margin-left:auto" title="Favoritos" onclick="tgFav('${tk}');openAcao('${tk}')">${S.fav.includes(tk)?'⭐':'☆'}</button></div>`
+ +(f?`<div class="g"><div><small>Nota</small><b>${f.n}/100</b></div><div><small>Preço (50%)</small>${f.p}/100</div><div><small>Qualidade (30%)</small>${f.q}/100</div><div><small>Solidez (20%)</small>${f.s}/100</div></div>
+ <div class="g"><div><small>P/L</small>${fmtX(i.pl)}</div><div><small>P/VP</small>${fmtX(i.pvp)}</div><div><small>DY</small>${i.dy==null?'–':P(i.dy*100)}</div><div><small>EV/EBITDA</small>${fmtX(i.evebitda)}</div></div>`
+ +(f.t&&f.t.length?`<p class="warn">⚠ Armadilha: ${esc(f.t.join('; '))}</p>`:'')
+ :'<p class="note">Sem nota: fundamentos não encontrados na CVM para esta ação.</p>')
+ +`<p class="note">${esc(analise(tk))}</p>`;
+ dlg('d_acao')}
+function vAcoes(){const tks=[...new Set([...Object.keys(S.spots),...Object.keys(S.fund)])];
+ const com=tks.filter(t=>S.fund[t]).sort((a,b)=>S.fund[b].n-S.fund[a].n),semN=tks.filter(t=>!S.fund[t]).sort();
+ const row=t=>`<div class="card r" style="margin:6px 0;padding:10px 14px"><button class="tklink" onclick="openAcao('${t}')">${esc(t)}</button>${sem(t)}<span class="mut">${S.spots[t]?R(S.spots[t].p):''}</span><button class="star" style="margin-left:auto" title="${S.fav.includes(t)?'Remover dos favoritos':'Adicionar aos favoritos'}" aria-label="favoritar ${t}" onclick="tgFav('${t}')">${S.fav.includes(t)?'⭐':'☆'}</button></div>`;
+ return `<div class="card" style="margin-top:12px"><b>Como as ações são classificadas</b>
+ <p class="note">Nota de 0 a 100 do semáforo de fundamentos: <b>preço 50%</b> (múltiplos comparados com o histórico de 5 anos da própria ação e com o setor), <b>qualidade 30%</b> (ROE, margem e consistência do lucro) e <b>solidez 20%</b> (dívida; capital nos bancos). Verde a partir de ${S.cfg.sv} (barata), amarelo de ${S.cfg.sa} a ${S.cfg.sv-1} (justa) e vermelho abaixo de ${S.cfg.sa} (cara) — cortes editáveis em Ajustes. Travas de risco (prejuízo recente, dívida líquida/EBITDA acima de 3,5x ou ROE abaixo de 5% por 3 anos) marcam a ação como <b>Armadilha*</b> e forçam o vermelho. A lista é recalculada <b>uma vez por semana, no domingo de madrugada</b>, com dados da CVM e da B3${S.fundDate?' (última atualização: '+fd(S.fundDate)+')':''}. Toque numa ação para ver as métricas; toque na estrela para favoritar.</p></div>
+ <h2>Ações por nota (${com.length} com nota${semN.length?', '+semN.length+' sem nota no final':''})</h2>`
+ +com.map(row).join('')+(semN.length?'<h2>Sem nota</h2>'+semN.map(row).join(''):'')}
+
 function render(){
  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
  L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
  const v=curV(),vs=(tab=='div'||tab=='cash')?vsel():'',none='Sem opções para esse vencimento. Troque o vencimento ou atualize os dados.';
- if(tab=='div')h=vs+lists()+secF('dc','CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v,S.est.dc),S.own.length?none:'Cadastre suas ações na aba Carteira.')+secF('dp','PUT garantida nas ações que você quer comprar',sugg(S.want,'PUT',v,S.est.dp),S.want.length?none:'Cadastre acima as ações que quer comprar.');
- else if(tab=='cash')h=vs+'<p class="note">Aqui a ação é só o veículo: ranking por taxa (prêmio ÷ strike) e liquidez, aceitando ser exercido ou não. CALL só aparece para ações da sua carteira.</p>'+secF('cash','Melhores prêmios',[...sugg(Object.keys(S.spots),'PUT',v,S.est.cash),...sugg(S.own,'CALL',v,S.est.cash)],none);
- else h=tab=='cart'?vCart():tab=='pos'?vPos():vHist();
+ if(tab=='div')h=vs+secF('dc','CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v,S.est.dc),S.own.length?none:'Cadastre suas ações na aba Carteira.');
+ else if(tab=='cash')h=vs+'<p class="note">Aqui a ação é só o veículo: ranking de PUTs por taxa (prêmio ÷ strike) e liquidez, aceitando ser exercido ou não. Use o ⭐ para ver só as opções das suas favoritas.</p>'+secF('cash','Melhores prêmios (PUT)',sugg(Object.keys(S.spots),'PUT',v,S.est.cash),none);
+ else h=tab=='acoes'?vAcoes():tab=='cart'?vCart():tab=='pos'?vPos():vHist();
  $('#main').innerHTML=h;
  $('#tk').innerHTML=Object.keys(S.spots).sort().map(t=>`<option value="${t}">`).join('');
  $('#upd').textContent=S.eod?'Fechamento de '+fd(S.upd)+(dd(S.upd)<-4?' ⚠ desatualizado':''):S.upd?'Dados manuais de '+new Date(S.upd).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Carregando dados…'}
