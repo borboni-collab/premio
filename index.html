@@ -103,14 +103,21 @@ footer{max-width:760px;margin:auto;padding:0 16px 32px;color:var(--mut);font-siz
 <p class="note">Em exercício, o app considera o prêmio como ganho e não calcula o resultado da ação. Se for PUT, as ações entram na Carteira.</p>
 <div class="r"><button class="pri" onclick="doClose()">Encerrar</button><button class="sec" style="margin-left:auto" onclick="dlg('d_close',0)">Cancelar</button></div></dialog>
 
+<dialog id="d_fav"><h3 style="margin:0 0 4px">⭐ Favoritos</h3>
+<p class="note" style="margin-top:0">Digite o código da ação e toque em Adicionar. As favoritas ficam acumuladas abaixo e salvas neste aparelho. Na aba Fazer dinheiro, o ícone ⭐ liga/desliga o filtro para mostrar só as opções delas.</p>
+<div class="r"><input id="fav_t" list="tk" style="flex:1" placeholder="Código (ex.: PETR4)" onkeydown="if(event.key=='Enter')addFav()"><button class="pri" onclick="addFav()">Adicionar</button></div>
+<div id="fav_list" class="chips" style="margin-top:12px"></div>
+<button class="sec" style="margin-top:8px" onclick="dlg('d_fav',0)">Fechar</button></dialog>
+
 <dialog id="d_gl"><h3 style="margin:0 0 8px">Glossário rápido</h3>
 <p class="note"><b>Prêmio:</b> o que você recebe ao vender a opção. É seu, aconteça o que acontecer.<br><b>Strike:</b> preço combinado para comprar ou vender a ação.<br><b>PUT garantida:</b> você vende o direito de alguém lhe vender a ação. Se exercido, compra pelo strike. Precisa ter o dinheiro (strike × quantidade) reservado.<br><b>CALL coberta:</b> você vende o direito de alguém comprar sua ação pelo strike. Precisa ter a ação.<br><b>Exercício:</b> quando o comprador usa o direito. Em opções americanas pode ocorrer antes do vencimento.<br><b>Ex-dividendos:</b> quem compra a partir desta data não recebe o provento. CALLs perto do preço podem ser exercidas antes dela.<br><b>Liquidez:</b> volume negociado. Pouca liquidez dificulta recomprar na hora que quiser.<br><b>Lote:</b> normalmente 100 ações por opção.<br><b>Semáforo:</b> nota de 0 a 100 montada pelo robô a partir de dados da CVM e da B3: preço 50% (múltiplos comparados com o histórico de 5 anos da própria ação e com o setor), qualidade 30% (ROE, margem, consistência do lucro) e solidez 20% (dívida; capital nos bancos). Verde a partir de 65, amarelo de 40 a 64, vermelho abaixo (editável em Ajustes). Travas: prejuízo recente, dívida líquida/EBITDA acima de 3,5x (exceto elétricas, saneamento e bancos) ou ROE abaixo de 5% por 3 anos tornam a ação vermelha ("Armadilha*"). É um apoio, não uma verdade: usa balanços anuais (defasados) e aproximações, e não é recomendação de investimento.<br><b>Taxa:</b> prêmio ÷ strike, até o vencimento.<br><b>Estratégias:</b> filtros prontos por delta, posição (ATM/OTM), taxa mínima e, se você quiser, o prazo de 25–30 dias úteis (DU), a partir do seu resumo. Por padrão a estratégia usa o vencimento escolhido no seletor. As faixas de delta são aproximadas: 10–20% para 15%, 25–35% para 30%, 40–60% para 50%.<br><b>Vencimento "Todos":</b> com o seletor de vencimento em "Todos os vencimentos", a estratégia vale para qualquer vencimento. Aí as opções mais longas tendem a passar pelos filtros de taxa com mais facilidade.<br><b>Delta:</b> quanto o preço da opção muda quando a ação sobe R$ 1. Em módulo, é uma estimativa grosseira da chance de exercício. Calculado pelo app (Black-Scholes), não vem da B3.<br><b>Volatilidade:</b> a oscilação que o preço da opção está embutindo (implícita), calculada a partir do prêmio.<br><b>ITM / ATM / OTM:</b> dentro, no e fora do dinheiro. ATM é o strike a até 1% do preço da ação, para cima ou para baixo. Por padrão o ranking esconde as ITM (dá para mostrar em Ajustes).<br><b>🇺🇸 Americana / 🇪🇺 Europeia:</b> americana pode ser exercida antes do vencimento; europeia só no vencimento. O estilo vem do cadastro de instrumentos da B3, junto com os preços. Sem informação, aparece ❔ A confirmar.</p>
 <button class="sec" onclick="dlg('d_gl',0)">Fechar</button></dialog>
 <script>
 const $=s=>document.querySelector(s),K='premio.v1',DAY=864e5;
-let S={cfg:{target:30,selic:14,itm:false,sv:65,sa:40,token:''},fund:{},est:{},estPz:false,styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},want:[],spots:{},chain:[],pos:[],upd:''};
+let S={cfg:{target:30,selic:14,itm:false,sv:65,sa:40,token:''},fund:{},est:{},estPz:false,styles:{},own:[],hold:{},cash:0,sel:{},flt:{},ord:{},fav:[],favOn:false,want:[],spots:{},chain:[],pos:[],upd:''};
 try{const v=JSON.parse(localStorage.getItem(K));if(v)S={...S,...v,cfg:{...S.cfg,...v.cfg}}}catch(e){}
 if(S.pz2!==1){S.estPz=false;S.pz2=1}
+if(!Array.isArray(S.fav))S.fav=[];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const R=n=>(+n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const P=n=>(+n).toFixed(1).replace('.',',')+'%';
@@ -124,7 +131,12 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 function dlg(id,open=1){const d=$('#'+id);if(!open)return d.close();
  if(id=='d_cfg'){$('#c_t').value=S.cfg.target;$('#c_r').value=S.cfg.selic;$('#c_i').checked=!!S.cfg.itm;$('#c_sv').value=S.cfg.sv;$('#c_sa').value=S.cfg.sa;$('#c_s').value='';$('#c_sn').textContent=Object.keys(S.styles).length+' estilos cadastrados';$('#c_k').value=S.cfg.token}d.showModal()}
 
-let tab='div',L=[];
+let tab='div',L=[];const LIM={};
+function favList(){$('#fav_list').innerHTML=S.fav.map(t=>`<span class="chip">⭐ ${esc(t)}<button onclick="rmFav('${esc(t)}')" aria-label="remover ${esc(t)}">×</button></span>`).join('')||'<small>Nenhuma favorita ainda</small>'}
+function openFav(){favList();$('#fav_t').value='';dlg('d_fav');setTimeout(()=>$('#fav_t').focus(),50)}
+function addFav(){const t=$('#fav_t').value.trim().toUpperCase();if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');
+ if(!S.fav.includes(t))S.fav.push(t);save();$('#fav_t').value='';favList();render()}
+function rmFav(t){S.fav=S.fav.filter(x=>x!=t);save();favList();render()}
 const tabs=[['div','Dividendos'],['cash','Fazer dinheiro'],['cart','Carteira'],['pos','Posições'],['hist','Histórico']];
 
 /* ---------- ranking ---------- */
@@ -163,7 +175,7 @@ const MET={score:['Pontuação (padrão)',o=>o.score,-1],y:['Taxa: prêmio ÷ st
 let openMenu='';
 const menuT=(id,o)=>{if(o)openMenu=id;else if(openMenu==id)openMenu=''};
 function mq(i){i.nextElementSibling.querySelectorAll('label').forEach(l=>l.style.display=l.textContent.toUpperCase().includes(i.value.toUpperCase())?'':'none')}
-function tg(id,t,on){const q=`.mlist[data-id="${id}"]`,o=document.querySelector(q),st=o?o.scrollTop:0,a=new Set(S.flt[id]||[]);on?a.add(t):a.delete(t);S.flt[id]=[...a];save();openMenu=id;render();const n=document.querySelector(q);if(n)n.scrollTop=st}
+function tg(id,t,on){const q=`.mlist[data-id="${id}"]`,o=document.querySelector(q),st=o?o.scrollTop:0,a=new Set(S.flt[id]||[]);on?a.add(t):a.delete(t);S.flt[id]=[...a];LIM[id]=50;save();openMenu=id;render();const n=document.querySelector(q);if(n)n.scrollTop=st}
 const HOL=new Set(['2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-20','2027-12-24','2027-12-25','2027-12-31']);
 function du(e){let n=0;const d=today(),x=new Date(e+'T00:00:00');while(d<x){d.setDate(d.getDate()+1);const w=d.getDay();if(w>0&&w<6&&!HOL.has(iso(d)))n++}return n}
 const EST={
@@ -186,14 +198,19 @@ const estInfo=E=>`<p class="note"><b>${E.n}</b> · ${E.dl?(E.dl[0]==0?'delta at�
 function secF(id,t,all,empty){let h=`<h2>${t}</h2>`;const e=S.est[id]||'',E=EST[e];
  if(!all.length&&!E)return h+`<p class="note">${empty}</p>`;
  const tk=[...new Set([...(id=='dc'?S.own:id=='dp'?S.want:[]),...all.map(o=>o.under)])].sort(),f=(S.flt[id]||[]).filter(x=>tk.includes(x)),k=MET[S.ord[id]]?S.ord[id]:'score',m=MET[k],ty=id=='dc'?['CALL']:id=='dp'?['PUT']:['PUT','CALL'];
- h+=`<div class="bar2"><details class="menu" ${openMenu==id?'open':''} ontoggle="menuT('${id}',this.open)"><summary>Filtrar${f.length?' ('+f.length+')':''}</summary><div class="mp"><input placeholder="Buscar ação" oninput="mq(this)"><div class="mlist" data-id="${id}">${tk.map(x=>`<label class="ck"><input type="checkbox" ${f.includes(x)?'checked':''} onchange="tg('${id}','${x}',this.checked)"> ${x}</label>`).join('')}</div><button class="sec" onclick="S.flt['${id}']=[];save();render()">Mostrar todas</button></div></details>
- <select class="ord" aria-label="Estratégia" onchange="S.est['${id}']=this.value;save();render()"><option value="">Estratégia: sem estratégia</option>${ty.map(x=>`<optgroup label="${x}">${Object.entries(EST).filter(([q,v])=>v.t==x).map(([q,v])=>`<option value="${q}" ${q==e?'selected':''}>${v.n}</option>`).join('')}</optgroup>`).join('')}</select>
- <select class="ord" aria-label="Ordenar" onchange="S.ord['${id}']=this.value;save();render()">${Object.entries(MET).map(([q,v])=>`<option value="${q}" ${q==k?'selected':''}>Ordenar: ${v[0]}</option>`).join('')}</select></div>`;
+ h+=`<div class="bar2"><details class="menu" ${openMenu==id?'open':''} ontoggle="menuT('${id}',this.open)"><summary>Filtrar${f.length?' ('+f.length+')':''}</summary><div class="mp"><input placeholder="Buscar ação" oninput="mq(this)"><div class="mlist" data-id="${id}">${tk.map(x=>`<label class="ck"><input type="checkbox" ${f.includes(x)?'checked':''} onchange="tg('${id}','${x}',this.checked)"> ${x}</label>`).join('')}</div><button class="sec" onclick="S.flt['${id}']=[];LIM['${id}']=50;save();render()">Mostrar todas</button></div></details>${id=='cash'?`<button class="${S.favOn?'pri':'sec'}" title="Favoritos: mostrar só opções das suas ações favoritas" aria-pressed="${!!S.favOn}" onclick="S.favOn=!S.favOn;LIM.cash=50;save();render()">⭐ Favoritos${S.fav.length?' ('+S.fav.length+')':''}</button>`:''}
+ <select class="ord" aria-label="Estratégia" onchange="S.est['${id}']=this.value;LIM['${id}']=50;save();render()"><option value="">Estratégia: sem estratégia</option>${ty.map(x=>`<optgroup label="${x}">${Object.entries(EST).filter(([q,v])=>v.t==x).map(([q,v])=>`<option value="${q}" ${q==e?'selected':''}>${v.n}</option>`).join('')}</optgroup>`).join('')}</select>
+ <select class="ord" aria-label="Ordenar" onchange="S.ord['${id}']=this.value;LIM['${id}']=50;save();render()">${Object.entries(MET).map(([q,v])=>`<option value="${q}" ${q==k?'selected':''}>Ordenar: ${v[0]}</option>`).join('')}</select></div>`;
  if(E)h+=estInfo(E);
  if(!all.length)return h+`<p class="note">Nenhuma opção atende a esta estratégia${S.estPz?' no prazo de 25–30 dias úteis. Vencimentos disponíveis: '+(exps().map(x=>du(x)+' DU').join(', ')||'nenhum')+'. Desmarque "Limitar ao prazo" para usar o vencimento escolhido.':'.'}</p>`;
- let a=f.length?all.filter(o=>f.includes(o.under)):all;a=[...a].sort((x,y)=>(m[1](x)-m[1](y))*m[2]);
- if(!a.length)return h+'<p class="note">Nenhuma opção para as ações escolhidas.</p>';
- return h+`<small style="margin-bottom:4px">Mostrando ${Math.min(15,a.length)} de ${a.length} opções</small>`+a.slice(0,15).map(o=>{L.push(o);return card(o,L.length-1)}).join('')}
+ let a=f.length?all.filter(o=>f.includes(o.under)):all;
+ if(id=='cash'&&S.favOn)a=a.filter(o=>S.fav.includes(o.under));
+ const trap=o=>{const x=svc(o.under);return x&&x.t?1:0};
+ a=[...a].sort((x,y)=>(k=='score'?trap(x)-trap(y):0)||(m[1](x)-m[1](y))*m[2]);
+ if(!a.length)return h+(id=='cash'&&S.favOn&&!S.fav.length?'<p class="note">Você ainda não tem favoritas. Cadastre em Carteira → ⭐ Favoritos.</p>':'<p class="note">Nenhuma opção para as ações escolhidas.</p>');
+ const lim=LIM[id]||50;
+ return h+`<small style="margin-bottom:4px">Mostrando ${Math.min(lim,a.length)} de ${a.length} opções</small>`+a.slice(0,lim).map(o=>{L.push(o);return card(o,L.length-1)}).join('')
+ +(a.length>lim?`<button class="sec" style="display:block;margin:14px auto" onclick="LIM['${id}']=${lim+50};render()">Mostrar mais (${Math.min(50,a.length-lim)} de ${a.length-lim} restantes)</button>`:'')}
 const IGN={};
 function svc(tk){const f=S.fund[tk];if(!f)return null;const t=f.t&&f.t.length;return{f,t,c:t?'R':f.n>=S.cfg.sv?'V':f.n>=S.cfg.sa?'A':'R'}}
 function sem(tk){const x=svc(tk);if(!x)return`<span class="sem sN" title="Sem dados de fundamentos">–</span>`;
@@ -214,7 +231,8 @@ function curV(){const es=exps();let v=S.sel[tab];if(v===undefined)v=es.find(e=>d
 function vsel(){const es=exps();if(!es.length)return'';const v=curV();
  return `<div class="card"><label style="margin-top:0">Vencimento a rankear</label><select onchange="S.sel['${tab}']=this.value;save();render()"><option value="">Todos os vencimentos</option>${es.map(e=>`<option value="${e}" ${e==v?'selected':''}>${fd(e)} (${dd(e)} dias)</option>`).join('')}</select></div>`}
 function vCart(){const used=S.cash-freeG(),fr=freeG();
- return `<div class="card" style="margin-top:12px"><b>Garantia disponível</b><label>Dinheiro reservado para vender PUTs (R$)</label><input inputmode="decimal" value="${S.cash||''}" placeholder="0,00" onchange="setCash(this.value)">
+ return `<div class="r" style="margin-top:12px"><button class="sec" onclick="openFav()">⭐ Favoritos${S.fav.length?' ('+S.fav.length+')':''}</button></div>
+ <div class="card" style="margin-top:12px"><b>Garantia disponível</b><label>Dinheiro reservado para vender PUTs (R$)</label><input inputmode="decimal" value="${S.cash||''}" placeholder="0,00" onchange="setCash(this.value)">
  <div class="g"><div><small>Em uso (PUTs abertas)</small>${R(used)}</div><div><small>Livre</small><b class="${fr>=0?'pos':'neg'}">${R(fr)}</b></div></div><small>Só para seu controle: o ranking não é limitado pela garantia.</small></div>
  <h2>Ações na carteira</h2>`+(S.own.map(t=>`<div class="card r"><b>${esc(t)}</b><span class="mut">${S.spots[t]?R(S.spots[t].p):''}</span>${sem(t)}<input style="width:100px" type="number" min="0" step="100" value="${S.hold[t]||0}" onchange="setQty('${esc(t)}',this.value)" aria-label="quantidade de ${esc(t)}"><button class="sec" onclick="rm('own','${esc(t)}')">Remover</button></div>`).join('')||'<p class="note">Nenhuma ação ainda.</p>')+
  `<div class="card"><label style="margin-top:0">Adicionar ação</label><div class="two"><input id="h_t" list="tk" placeholder="Código (ex.: PETR4)"><input id="h_q" type="number" step="100" placeholder="Quantidade"></div><button class="pri" style="margin-top:10px" onclick="addHold()">Adicionar</button></div>`}
