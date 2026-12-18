@@ -3,7 +3,9 @@
 Nota = preco 50% (percentil vs historico de 5 anos da propria acao e vs pares do setor)
      + qualidade 30% (ROE, margem, consistencia do lucro)
      + solidez 20% (divida liquida/EBITDA; capital nos bancos).
-Fontes gratuitas: CVM (cadastro, FCA, DFP anual) e cotacoes da B3 (COTAHIST).
+DY em base de ultimos 12 meses: dividendos pagos (DFC do ITR acumulado do ano
++ DFP do ano anterior - ITR acumulado do mesmo periodo do ano anterior).
+Fontes gratuitas: CVM (cadastro, FCA, DFP anual, ITR trimestral) e cotacoes da B3 (COTAHIST).
 Aproximacoes e limites: ver README.md.
 """
 import csv, io, json, re, sys, unicodedata, urllib.request, urllib.error, zipfile
@@ -173,6 +175,55 @@ def derivar(ctx, tk, banco=False):
             "dpag": d.get("dpag"), "shares": shares}
 
 
+def ler_itr(z):
+    """ITR trimestral -> {cnpj: {'con': {dt_refer: dividendos pagos no ano}, 'ind': {...}}}."""
+    zf = zipfile.ZipFile(io.BytesIO(z))
+    out = {}
+    for nm in zf.namelist():
+        n = nm.lower()
+        if "_dfc_mi_" not in n and "_dfc_md_" not in n:
+            continue
+        tag = "con" if "_con_" in n else "ind" if "_ind_" in n else None
+        if not tag:
+            continue
+        for r in leitor(zf, nm):
+            if norm(r.get("ordem_exerc")) != "ultimo":
+                continue
+            cd, ds = r.get("cd_conta", ""), norm(r.get("ds_conta"))
+            if not (cd.startswith("6.03") and cd.count(".") == 2 and
+                    ("dividendo" in ds or "juros sobre o capital" in ds)):
+                continue
+            v = num(r.get("vl_conta"))
+            if v is None or v >= 0:
+                continue
+            if norm(r.get("escala_moeda")) == "mil":
+                v *= 1000
+            d = out.setdefault(digitos(r.get("cnpj_cia")), {"con": {}, "ind": {}})[tag]
+            dt = r.get("dt_refer", "")
+            d[dt] = d.get(dt, 0) - v
+    return out
+
+
+def dpag_ltm(itr_cia, dfp_dpag, ref):
+    """Dividendos pagos nos 12 meses ate ref (AAAA-MM-DD), ou None sem base.
+
+    LTM = ITR acumulado do ano ate o trimestre mais recente + DFP do ano
+    anterior - ITR acumulado do mesmo trimestre do ano anterior."""
+    if not itr_cia:
+        return None
+    for tag in ("con", "ind"):
+        serie = itr_cia.get(tag) or {}
+        datas = [d for d in serie if d and d <= ref]
+        if not datas:
+            continue
+        dt = max(datas)
+        ano = int(dt[:4])
+        anterior = f"{ano - 1}{dt[4:]}"
+        if anterior in serie and dfp_dpag.get(ano - 1) is not None:
+            return max(0.0, serie[dt] + dfp_dpag[ano - 1] - serie[anterior])
+    return None
+
+
 # ---------------------------------------------------------------- precos B3
 def precos_arquivo(z, tickers, acc):
     zf = zipfile.ZipFile(io.BytesIO(z))
@@ -196,7 +247,7 @@ def ano_fiscal(ym):
     return a - 1 if m >= 4 else a - 2
 
 
-def multiplos(px, f, g, F):
+def multiplos(px, f, g, F, dpag=None):
     """Indicadores de preco para um preco e um ano fiscal."""
     out = {}
     sh = f["shares"]
@@ -208,8 +259,9 @@ def multiplos(px, f, g, F):
         roe = f["ll"] / f["pl"] if f["pl"] else None
         if roe and roe > 0:
             out["pvpadj"] = out["pvp"] / max(roe, 0.01)
-    if sh and f.get("dpag") is not None:
-        out["dy"] = f["dpag"] / sh / px
+    dp = f.get("dpag") if dpag is None else dpag
+    if sh and dp is not None:
+        out["dy"] = dp / sh / px
     eb = f["ebitda"]
     if g == "com":  # lucro medio de ate 5 anos: P/L de pico engana
         hist = [x["ebitda"] for a, x in F.items() if a <= f["ano"] and x["ebitda"] is not None][-5:]
@@ -234,7 +286,7 @@ def clamp(x):
     return max(0.0, min(1.0, x))
 
 
-def montar(universo, cnpj_de, setor_de, dfp, precos, spots, hoje=HOJE):
+def montar(universo, cnpj_de, setor_de, dfp, precos, spots, hoje=HOJE, itr=None):
     atual, hist_all = {}, {}
     ym_now = f"{hoje.year}{hoje.month:02d}"
     for tk in universo:
@@ -252,17 +304,20 @@ def montar(universo, cnpj_de, setor_de, dfp, precos, spots, hoje=HOJE):
         if not F:
             continue
         serie = {k: [] for k in IND[g]}
+        dfp_dpag = {a: x.get("dpag") for a, x in F.items()}
+        itr_cia = (itr or {}).get(c)
         pontos = sorted(precos.get(tk, {}).items())[-60:]
         for ym, (_, px) in pontos:
             fy = ano_fiscal(ym)
             ok = [a for a in F if a <= fy]
             if not ok:
                 continue
-            m = multiplos(px, F[max(ok)], g, F)
+            ref = f"{ym[:4]}-{ym[4:]}-28"
+            m = multiplos(px, F[max(ok)], g, F, dpag=dpag_ltm(itr_cia, dfp_dpag, ref))
             for k in serie:
                 serie[k].append(m.get(k))
         f0 = F[max(F)]
-        cur = multiplos(spots[tk], f0, g, F)
+        cur = multiplos(spots[tk], f0, g, F, dpag=dpag_ltm(itr_cia, dfp_dpag, hoje.isoformat()))
         atual[tk] = {"g": g, "setor": norm(setor_de.get(c, "")), "F": F, "f0": f0, "cur": cur, "hist": serie}
 
     # pares: setor se houver 4+ papeis, senao o grupo
@@ -381,6 +436,16 @@ def main():
             dfp[ano] = ler_dfp(z)
             print(f"DFP {ano}: {len(dfp[ano])} empresas")
 
+    itr = {}
+    for ano in range(HOJE.year - 5, HOJE.year + 1):
+        z = baixar(f"{CVM}DOC/ITR/DADOS/itr_cia_aberta_{ano}.zip")
+        if z:
+            for c, tags in ler_itr(z).items():
+                d = itr.setdefault(c, {"con": {}, "ind": {}})
+                for tag in ("con", "ind"):
+                    d[tag].update(tags.get(tag, {}))
+            print(f"ITR {ano} ok")
+
     precos = {}
     tks = set(universo)
     for ano in range(HOJE.year - 5, HOJE.year):
@@ -393,7 +458,7 @@ def main():
         if z:
             precos_arquivo(z, tks, precos)
 
-    saida = montar(universo, cnpj_de, setor_de, dfp, precos, {k: v for k, v in spots.items()})
+    saida = montar(universo, cnpj_de, setor_de, dfp, precos, {k: v for k, v in spots.items()}, itr=itr)
     if not saida:
         sys.exit("Nenhuma acao recebeu nota: confira os downloads da CVM/B3 acima.")
     sem = [t for t in universo if t not in saida]

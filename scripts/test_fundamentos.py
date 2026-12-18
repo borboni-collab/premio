@@ -63,8 +63,32 @@ for tk in TK:
         precos[tk][ym] = (ym + "28", px)
 spots = {"AAAA3": 15.0, "BBBB3": 30.0, "CCCC3": 30.0, "DDDD3": 30.0, "EEEE3": 12.0, "LOSS3": 8.0, "BANK4": 25.0}
 
+# 3) DY ultimos 12 meses: ITR acumulado + DFP ano anterior - ITR ano anterior
+def itr_zip(ano, dt, cias):
+    rows = []
+    for cnpj, dpag in cias.items():
+        rows.append([cnpj, dt, "X", "1", "6.03.05", "Dividendos e JCP pagos",
+                     str(-dpag), "MIL", "ÚLTIMO"])
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        s_ = io.StringIO(); w = csv.writer(s_, delimiter=";"); w.writerow(HDR); w.writerows(rows)
+        z.writestr(f"itr_cia_aberta_DFC_MI_con_{ano}.csv", s_.getvalue().encode("latin-1"))
+    return b.getvalue()
+
+itr = {}
+for ano, dt, dpag in ((2025, "2025-09-30", 35), (2026, "2026-09-30", 5)):
+    for c, tags in F.ler_itr(itr_zip(ano, dt, {CN["T1"]: dpag})).items():
+        d = itr.setdefault(c, {"con": {}, "ind": {}})
+        for tag in ("con", "ind"):
+            d[tag].update(tags.get(tag, {}))
+# AAAA3: 5k (2026 ate set) + 40k (DFP 2025) - 35k (2025 ate set) = 10k nos 12 meses
+assert F.dpag_ltm(itr[CN["T1"]], {2025: 40000}, "2026-12-17") == 10000
+assert F.dpag_ltm(None, {2025: 40000}, "2026-12-17") is None
+
 from datetime import date
-out = F.montar(sorted(TK), TK, SET, dfp, precos, spots, hoje=date(2026, 12, 17))
+out = F.montar(sorted(TK), TK, SET, dfp, precos, spots, hoje=date(2026, 12, 17), itr=itr)
+# DY da AAAA3 na base 12 meses (10k/100k acoes/R$15 = 0,7%), nao no ano fiscal (2,7%)
+assert out["AAAA3"]["i"]["dy"] < 0.02, out["AAAA3"]["i"]
 for tk, v in sorted(out.items()):
     print(tk, v["n"], v["p"], v["q"], v["s"], v["g"], v["t"], "|", v["m"])
 assert out["LOSS3"]["t"] and "prejuízo recente" in out["LOSS3"]["t"]
