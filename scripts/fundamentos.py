@@ -120,9 +120,12 @@ def ler_dfp(z):
             v = num(r.get("vl_conta"))
             if v is None:
                 continue
-            if norm(r.get("escala_moeda")) == "mil":
-                v *= 1000
             cd, ds = r.get("cd_conta", ""), norm(r.get("ds_conta"))
+            # LPA (3.99.*) ja vem em reais/acao, mesmo quando a escala do
+            # demonstrativo e "mil": nao multiplicar, senao P/L, P/VP, DY e
+            # EV/EBITDA saem fora de escala (numero de acoes 1000x menor).
+            if norm(r.get("escala_moeda")) == "mil" and not cd.startswith("3.99"):
+                v *= 1000
             d = out.setdefault(digitos(r.get("cnpj_cia")), {"con": {}, "ind": {}})[tag]
             if kind == "dre":
                 k = {"3.01": "rec", "3.05": "ebit", "3.11": "ll", "3.11.01": "llc",

@@ -14,7 +14,8 @@ def dfp_zip(ano, cias):
             arq[k].append([cnpj, f"{ano}-12-31", "X", "1", cd, ds, str(v).replace(".", ","), esc, "ÚLTIMO"])
         add("DRE", "3.01", "Receita", c["rec"]); add("DRE", "3.05", "Resultado antes do resultado financeiro", c["ebit"])
         add("DRE", "3.11", "Lucro consolidado", c["ll"]); add("DRE", "3.11.01", "Atribuído a Sócios da Empresa Controladora", c["ll"])
-        add("DRE", "3.99.01.01", "ON", c["lpa"], "UNIDADE"); add("DRE", "3.99.01.02", "PN", c["lpa"], "UNIDADE")
+        # Na CVM real, o LPA vem em reais/acao mesmo com ESCALA_MOEDA=MIL
+        add("DRE", "3.99.01.01", "ON", c["lpa"]); add("DRE", "3.99.01.02", "PN", c["lpa"])
         add("BPA", "1", "Ativo Total", c["ativo"]); add("BPA", "1.01.01", "Caixa e Equivalentes", c["cx"])
         add("BPP", "2.01.04", "Empréstimos e Financiamentos", c["div"] / 2); add("BPP", "2.02.01", "Empréstimos e Financiamentos", c["div"] / 2)
         add("BPP", "2.03", "Patrimônio Líquido Consolidado", c["pl"]); add("BPP", "2.03.09", "Participação dos Não Controladores", 0)
