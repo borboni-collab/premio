@@ -3,8 +3,11 @@
 Nota = preco 50% (percentil vs historico de 5 anos da propria acao e vs pares do setor)
      + qualidade 30% (ROE, margem, consistencia do lucro)
      + solidez 20% (divida liquida/EBITDA; capital nos bancos).
-DY em base de ultimos 12 meses: dividendos pagos (DFC do ITR acumulado do ano
-+ DFP do ano anterior - ITR acumulado do mesmo periodo do ano anterior).
+DY em base de ultimos 12 meses: dividendos pagos pela controladora, do
+demonstrativo individual (DFC do ITR acumulado do ano + DFP do ano anterior
+- ITR acumulado do mesmo periodo do ano anterior). O consolidado inclui
+dividendos pagos a minoritarios das controladas e infla o DY de holdings;
+ele so entra como reserva quando nao ha DFC individual.
 Fontes gratuitas: CVM (cadastro, FCA, DFP anual, ITR trimestral) e cotacoes da B3 (COTAHIST).
 Aproximacoes e limites: ver README.md.
 """
@@ -146,6 +149,7 @@ def ler_dfp(z):
                 elif cd.count(".") == 2 and "nao controlador" in ds:
                     d["min"] = v
             else:  # dfc
+                d["dfc"] = True  # DFC presente: sem linha de dividendo = pagou 0
                 if cd.startswith("6.01.01") and cd.count(".") == 3 and ("deprecia" in ds or "amortiza" in ds):
                     d["da"] = d.get("da", 0) + v
                 if cd.startswith("6.03") and cd.count(".") == 2 and v < 0 and (
@@ -170,9 +174,15 @@ def derivar(ctx, tk, banco=False):
     ebit = d.get("ebit")
     nd = None if banco or d.get("div") is None and d.get("cx") is None else \
         d.get("div", 0) - d.get("cx", 0) - d.get("apl", 0)
+    # Dividendos pagos: os da controladora (individual), que sao os que
+    # chegam ao acionista da acao listada. O consolidado soma tambem os
+    # pagos a minoritarios das controladas. Sem DFC individual, usa o
+    # consolidado; com DFC individual e nenhuma linha de dividendo, e 0.
+    ind = ctx.get("ind") or {}
+    dpag = ind.get("dpag", 0) if ind.get("dfc") else d.get("dpag")
     return {"lpa": lpa, "ll": ll, "pl": pl, "rec": d.get("rec"), "ativo": d.get("ativo"),
             "ebitda": None if ebit is None else ebit + d.get("da", 0), "nd": nd,
-            "dpag": d.get("dpag"), "shares": shares}
+            "dpag": dpag, "shares": shares}
 
 
 def ler_itr(z):
@@ -189,6 +199,12 @@ def ler_itr(z):
         for r in leitor(zf, nm):
             if norm(r.get("ordem_exerc")) != "ultimo":
                 continue
+            # Registra a presenca do DFC na data mesmo sem dividendo pago:
+            # individual presente com 0 nao pode cair para o consolidado.
+            d = out.setdefault(digitos(r.get("cnpj_cia")), {"con": {}, "ind": {}})[tag]
+            dt = r.get("dt_refer", "")
+            if dt:
+                d.setdefault(dt, 0)
             cd, ds = r.get("cd_conta", ""), norm(r.get("ds_conta"))
             if not (cd.startswith("6.03") and cd.count(".") == 2 and
                     ("dividendo" in ds or "juros sobre o capital" in ds)):
@@ -198,8 +214,6 @@ def ler_itr(z):
                 continue
             if norm(r.get("escala_moeda")) == "mil":
                 v *= 1000
-            d = out.setdefault(digitos(r.get("cnpj_cia")), {"con": {}, "ind": {}})[tag]
-            dt = r.get("dt_refer", "")
             d[dt] = d.get(dt, 0) - v
     return out
 
@@ -208,10 +222,12 @@ def dpag_ltm(itr_cia, dfp_dpag, ref):
     """Dividendos pagos nos 12 meses ate ref (AAAA-MM-DD), ou None sem base.
 
     LTM = ITR acumulado do ano ate o trimestre mais recente + DFP do ano
-    anterior - ITR acumulado do mesmo trimestre do ano anterior."""
+    anterior - ITR acumulado do mesmo trimestre do ano anterior.
+    Serie individual primeiro (dividendos da controladora); o consolidado,
+    que inclui minoritarios das controladas, so como reserva."""
     if not itr_cia:
         return None
-    for tag in ("con", "ind"):
+    for tag in ("ind", "con"):
         serie = itr_cia.get(tag) or {}
         datas = [d for d in serie if d and d <= ref]
         if not datas:

@@ -96,4 +96,50 @@ assert any("dívida líquida/EBITDA" in t for t in out["EEEE3"]["t"])
 assert not out["AAAA3"]["t"] and out["AAAA3"]["n"] > out["BBBB3"]["n"]       # preco 15 < historico
 assert out["BANK4"]["g"] == "fin" and out["BANK4"]["s"] is not None
 assert all(0 <= v["n"] <= 100 for v in out.values())
+
+# 4) Holding: DY usa dividendos da controladora (individual), nao o
+# consolidado, que soma os pagos a minoritarios das controladas.
+def zip_rows(files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for nome, rows in files.items():
+            s_ = io.StringIO(); w = csv.writer(s_, delimiter=";")
+            w.writerow(HDR); w.writerows(rows)
+            z.writestr(nome, s_.getvalue().encode("latin-1"))
+    return b.getvalue()
+
+def linha(cnpj, dt, cd, ds, v):
+    return [cnpj, dt, "X", "1", cd, ds, str(v), "MIL", "ÚLTIMO"]
+
+HOLD = "99000000000100"
+# DFP: consolidado pagou 400 (quase tudo a minoritarios), controladora 10
+z = zip_rows({
+    "dfp_cia_aberta_DRE_con_2025.csv": [linha(HOLD, "2025-12-31", "3.11", "Lucro", 150),
+                                        linha(HOLD, "2025-12-31", "3.99.01.01", "ON", "1,5")],
+    "dfp_cia_aberta_BPP_con_2025.csv": [linha(HOLD, "2025-12-31", "2.03", "Patrimônio Líquido", 1000)],
+    "dfp_cia_aberta_DFC_MI_con_2025.csv": [linha(HOLD, "2025-12-31", "6.03.05", "Dividendos pagos", -400)],
+    "dfp_cia_aberta_DFC_MI_ind_2025.csv": [linha(HOLD, "2025-12-31", "6.03.05", "Dividendos pagos", -10)],
+})
+assert F.derivar(F.ler_dfp(z)[HOLD], "HOLD3")["dpag"] == 10000
+# Controladora com DFC individual e nenhum dividendo: 0, sem cair no consolidado
+z = zip_rows({
+    "dfp_cia_aberta_DRE_con_2025.csv": [linha(HOLD, "2025-12-31", "3.11", "Lucro", 150),
+                                        linha(HOLD, "2025-12-31", "3.99.01.01", "ON", "1,5")],
+    "dfp_cia_aberta_BPP_con_2025.csv": [linha(HOLD, "2025-12-31", "2.03", "Patrimônio Líquido", 1000)],
+    "dfp_cia_aberta_DFC_MI_con_2025.csv": [linha(HOLD, "2025-12-31", "6.03.05", "Dividendos pagos", -400)],
+    "dfp_cia_aberta_DFC_MI_ind_2025.csv": [linha(HOLD, "2025-12-31", "6.01.01.02", "Depreciação", 5)],
+})
+assert F.derivar(F.ler_dfp(z)[HOLD], "HOLD3")["dpag"] == 0
+# ITR: serie individual (inclusive zerada) ganha da consolidada
+itr_hold = {}
+for ano, dt in ((2025, "2025-09-30"), (2026, "2026-09-30")):
+    z = zip_rows({
+        f"itr_cia_aberta_DFC_MI_con_{ano}.csv": [linha(HOLD, dt, "6.03.05", "Dividendos pagos", -300)],
+        f"itr_cia_aberta_DFC_MI_ind_{ano}.csv": [linha(HOLD, dt, "6.01.01.02", "Depreciação", 5)],
+    })
+    for c, tags in F.ler_itr(z).items():
+        d = itr_hold.setdefault(c, {"con": {}, "ind": {}})
+        for tag in ("con", "ind"):
+            d[tag].update(tags.get(tag, {}))
+assert F.dpag_ltm(itr_hold[HOLD], {2025: 0}, "2026-12-17") == 0
 print("OK")
