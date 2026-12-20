@@ -260,7 +260,7 @@ function vHist(){const c=S.pos.filter(p=>!p.open).sort((a,b)=>b.end.localeCompar
  const tot=c.reduce((s,p)=>s+p.pl,0),w=c.filter(p=>p.pl>0).length;
  return `<div class="card" style="margin-top:12px"><div class="g"><div><small>Resultado total</small><b class="${tot>=0?'pos':'neg'}">${R(tot)}</b></div><div><small>Operações</small>${c.length}</div><div><small>Com ganho</small>${Math.round(w/c.length*100)}%</div><div><small>Exportar</small><button class="sec" onclick="csv()">CSV</button></div></div></div>`+
  c.map(p=>`<div class="card"><div class="r"><b>${esc(p.sym)}</b><span class="tag ${p.type=='PUT'?'p':'c'}">${p.type}</span><span class="mut">${fd(p.date)} → ${fd(p.end)}</span></div>
- <div class="g"><div><small>Prêmio</small>${R(p.prem)}</div><div><small>Saída</small>${p.out=='buy'?'Recompra '+R(p.buy):p.out=='exp'?'Venceu sem valor':'Exercido'}</div><div><small>Resultado</small><b class="${p.pl>=0?'pos':'neg'}">${R(p.pl)}</b></div><div><small>Sobre o strike</small>${P(p.pl/(p.strike*p.qty)*100)}</div></div></div>`).join('')}
+ <div class="g"><div><small>Prêmio</small>${R(p.prem)}</div><div><small>Saída</small>${p.out=='buy'?'Recompra '+R(p.buy):p.out=='exp'?'Virou pó':'Exercida'}</div><div><small>Resultado</small><b class="${p.pl>=0?'pos':'neg'}">${R(p.pl)}</b></div><div><small>Sobre o strike</small>${P(p.pl/(p.strike*p.qty)*100)}</div></div></div>`).join('')}
 
 function tgFav(t){S.fav=S.fav.includes(t)?S.fav.filter(x=>x!=t):[...S.fav,t];save();render()}
 const fmtX=v=>v==null?'–':(+v).toFixed(2).replace('.',',');
@@ -316,9 +316,25 @@ function openClose(id){cid=id;const p=S.pos.find(x=>x.id==id);$('#x_out').value=
 function doClose(){const p=S.pos.find(x=>x.id==cid),o=$('#x_out').value,b=o=='buy'?num($('#x_px').value):0;
  if(!(b>=0))return toast('Informe o preço da recompra');
  Object.assign(p,{open:false,out:o,buy:b,end:iso(new Date()),pl:(p.prem-b)*p.qty});let msg='Salvo no histórico';
- if(o=='exe'&&p.type=='PUT'){if(/^[A-Z]{4}\d{1,2}$/.test(p.und)){if(!S.own.includes(p.und))S.own.push(p.und);S.hold[p.und]=(S.hold[p.und]||0)+p.qty;msg='Exercida: '+p.qty+' ações de '+p.und+' entraram na Carteira'}else msg='Salvo, mas sem o código do ativo não deu para atualizar a Carteira'}
+ if(o=='exe'){if(/^[A-Z]{4}\d{1,2}$/.test(p.und)){if(p.type=='PUT'){if(!S.own.includes(p.und))S.own.push(p.und);S.hold[p.und]=(S.hold[p.und]||0)+p.qty;msg='Exercida: '+p.qty+' ações de '+p.und+' entraram na Carteira'}else{const antes=S.hold[p.und]||0;S.hold[p.und]=Math.max(0,antes-p.qty);msg='Exercida: '+Math.min(antes,p.qty)+' ações de '+p.und+' saíram da Carteira'+(antes<p.qty?' (a Carteira tinha '+antes+')':'')}}else msg='Salvo, mas sem o código do ativo não deu para atualizar a Carteira'}
  save();$('#d_close').close();render();toast(msg)}
 function sync(){S.pos.forEach(p=>{if(p.open){const o=S.chain.find(c=>c.sym==p.sym);if(o&&o.prem>=0)p.cur=o.prem}})}
+/* Vencimento automatico: posicao aberta com vencimento passado e fechamento
+   do app na data do vencimento ou depois e liquidada comparando o preco da
+   acao com o strike (CALL exercida acima, PUT exercida abaixo, igual = po),
+   vai para o Historico e, se exercida, atualiza a Carteira (PUT compra,
+   CALL entrega). Sem preco da acao, a posicao fica aberta. */
+function settle(){const hoje=iso(new Date()),msgs=[];
+ S.pos.filter(p=>p.open&&p.exp&&p.exp<hoje&&S.upd&&S.upd>=p.exp).forEach(p=>{
+  const sp=S.spots[p.und];if(!sp||!(sp.p>0))return;
+  const exe=p.type=='CALL'?sp.p>p.strike:sp.p<p.strike;
+  Object.assign(p,{open:false,out:exe?'exe':'exp',buy:0,end:p.exp,pl:p.prem*p.qty,auto:1,spotEnd:sp.p});
+  let carteira='';
+  if(exe&&/^[A-Z]{4}\d{1,2}$/.test(p.und)){
+   if(p.type=='PUT'){if(!S.own.includes(p.und))S.own.push(p.und);S.hold[p.und]=(S.hold[p.und]||0)+p.qty;carteira='; '+p.qty+' ações de '+p.und+' entraram na Carteira'}
+   else{const antes=S.hold[p.und]||0;S.hold[p.und]=Math.max(0,antes-p.qty);carteira='; '+Math.min(antes,p.qty)+' ações de '+p.und+' saíram da Carteira'+(antes<p.qty?' (a Carteira tinha '+antes+')':'')}}
+  msgs.push(p.sym+': '+(exe?'exercida':'virou pó')+' ('+p.und+' '+R(sp.p)+' x strike '+R(p.strike)+')'+carteira)});
+ if(msgs.length){save();toast('Vencimento automático: '+msgs.join(' · '))}}
 
 /* ---------- dados ---------- */
 const rows=t=>t.split('\n').map(l=>l.trim()).filter(l=>l&&!/^(opcao|opção|ativo)/i.test(l)).map(l=>l.split(/[;\t]/).map(x=>x.trim()));
@@ -380,7 +396,7 @@ function csv(){const h='opcao;ativo;tipo;strike;qtd;venda;encerramento;premio;sa
 async function loadMarket(){try{const r=await fetch('data/market.json',{cache:'no-cache'});if(!r.ok)throw 0;const m=await r.json(),sp={};
  for(const[t,p]of Object.entries(m.spots))sp[t]={p,ex:(S.spots[t]||{}).ex||''};
  S.spots=sp;S.chain=m.chain.map(([sym,under,type,strike,exp,prem,vol])=>({sym,under,type:type=='P'?'PUT':'CALL',strike,exp,prem,vol}));
- if(m.styles)Object.assign(S.styles,m.styles);S.upd=m.date;S.eod=1;sync();save();render()}catch(e){if(S.eod)toast('Sem conexão: mostrando o último fechamento salvo')}}
+ if(m.styles)Object.assign(S.styles,m.styles);S.upd=m.date;S.eod=1;sync();settle();save();render()}catch(e){if(S.eod)toast('Sem conexão: mostrando o último fechamento salvo')}}
 render();loadMarket().then(loadFund);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
