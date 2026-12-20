@@ -176,7 +176,7 @@ function rm(k,t){S[k]=S[k].filter(x=>x!=t);if(k=='own')delete S.hold[t];save();r
 const N=x=>{const t=1/(1+.2316419*Math.abs(x)),p=.3989423*Math.exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
 function greeks(S0,K,T,r,pr,call){const f=v=>{const sd=v*Math.sqrt(T),d1=(Math.log(S0/K)+(r+v*v/2)*T)/sd,d2=d1-sd;return{p:call?S0*N(d1)-K*Math.exp(-r*T)*N(d2):K*Math.exp(-r*T)*N(-d2)-S0*N(-d1),d:call?N(d1):N(d1)-1}};
  let lo=.01,hi=4;if(!(pr>=f(lo).p&&pr<=f(hi).p))return{iv:null,delta:null};for(let i=0;i<40;i++){const m=(lo+hi)/2;f(m).p<pr?lo=m:hi=m}const v=(lo+hi)/2;return{iv:v,delta:f(v).d}}
-const MET={score:['Pontuação (padrão)',o=>o.score,-1],y:['Taxa: prêmio ÷ strike (maior)',o=>o.y,-1],prem:['Prêmio em R$ (maior)',o=>o.prem,-1],vol:['Liquidez (mais negócios)',o=>o.vol,-1],dist:['Distância do strike (menor)',o=>Math.abs(o.dist),1],d:['Vencimento (mais próximo)',o=>o.d,1],dl:['Delta em módulo (menor)',o=>o.delta==null?9:Math.abs(o.delta),1],dh:['Delta em módulo (maior)',o=>o.delta==null?-1:Math.abs(o.delta),-1],vh:['Volatilidade (maior)',o=>o.iv==null?-1:o.iv,-1],vl:['Volatilidade (menor)',o=>o.iv==null?99:o.iv,1]};
+const MET={score:['Pontuação (padrão)',o=>o.score,-1],y:['Taxa: prêmio ÷ strike (maior)',o=>o.y,-1],prem:['Prêmio em R$ (maior)',o=>o.prem,-1],vol:['Liquidez (mais negócios)',o=>o.vol,-1],dist:['Distância do strike (menor)',o=>Math.abs(o.dist),1],strike:['Strike (menor para o maior)',o=>o.strike,1],d:['Vencimento (mais próximo)',o=>o.d,1],dl:['Delta em módulo (menor)',o=>o.delta==null?9:Math.abs(o.delta),1],dh:['Delta em módulo (maior)',o=>o.delta==null?-1:Math.abs(o.delta),-1],vh:['Volatilidade (maior)',o=>o.iv==null?-1:o.iv,-1],vl:['Volatilidade (menor)',o=>o.iv==null?99:o.iv,1]};
 let openMenu='';
 const menuT=(id,o)=>{if(o)openMenu=id;else if(openMenu==id)openMenu=''};
 function mq(i){i.nextElementSibling.querySelectorAll('label').forEach(l=>l.style.display=l.textContent.toUpperCase().includes(i.value.toUpperCase())?'':'none')}
@@ -187,13 +187,11 @@ const EST={
  aporte:{n:'Substituição de aporte (on fire)',t:'PUT',dl:[.4,.6],m:'ATM'},
  caixaC:{n:'Remuneração de caixa conservadora',t:'PUT',dl:[.1,.2],m:'OTM'},
  caixaA:{n:'Remuneração de caixa arrojada',t:'PUT',dl:[.25,.35],m:'OTM'},
- revCall:{n:'Reversão de exercício em venda de CALL',t:'PUT',m:'ATM'},
  divC:{n:'Dividendos sintéticos conservadores',t:'CALL',dl:[.1,.2],m:'OTM',tx:.5,tr:'0,50%'},
  divA:{n:'Dividendos sintéticos arrojados',t:'CALL',dl:[.25,.35],m:'OTM',tx:1.5,tr:'1,5% a 2,0%'},
  venda:{n:'Substituição de venda (on fire)',t:'CALL',dl:[.4,.6],m:'ATM'},
  vo:{n:'Venda do Vô Veio',t:'CALL',dl:[0,.1],m:'OTM',tx:.2,tr:'0,2% a 0,3%'},
- taxa:{n:'Operação de taxa',t:'CALL',dl:[.4,.6],m:'ATM/ITM',tx:3,tr:'3% a 6%'},
- revPut:{n:'Reversão de exercício em venda de PUT',t:'CALL',m:'ATM'}};
+ taxa:{n:'Operação de taxa',t:'CALL',dl:[.4,.6],m:'ATM/ITM',tx:3,tr:'3% a 6%'}};
 function estOk(o,E){const ad=o.delta==null?null:Math.abs(o.delta);
  if(E.dl&&(ad==null||ad<E.dl[0]||ad>E.dl[1]))return false;
  if(E.m=='ATM'&&o.mny!='ATM'||E.m=='OTM'&&o.mny!='OTM'||E.m=='ATM/ITM'&&o.mny=='OTM')return false;
@@ -202,7 +200,7 @@ function estOk(o,E){const ad=o.delta==null?null:Math.abs(o.delta);
 const estInfo=E=>`<p class="note"><b>${E.n}</b> · ${E.dl?(E.dl[0]==0?'delta até '+Math.round(E.dl[1]*100)+'%':'delta '+Math.round(E.dl[0]*100)+'–'+Math.round(E.dl[1]*100)+'%'):'sem delta definido'} · ${E.m=='ATM/ITM'?'ATM ou ITM':E.m}${E.tx?' · taxa mínima '+String(E.tx).replace('.',',')+'%'+(E.tr?' (esperada '+E.tr+')':''):''}<br><label class="ck"><input type="checkbox" ${S.estPz?'checked':''} onchange="S.estPz=this.checked;save();render()"> Limitar ao prazo do resumo (25–30 dias úteis); ignora o vencimento escolhido acima</label></p>`;
 function secF(id,t,all,empty){let h=`<h2>${t}</h2>`;const e=S.est[id]||'',E=EST[e];
  if(!all.length&&!E)return h+`<p class="note">${empty}</p>`;
- const tk=[...new Set([...(id=='dc'?S.own:id=='dp'?S.want:[]),...all.map(o=>o.under)])].sort(),f=(S.flt[id]||[]).filter(x=>tk.includes(x)),k=MET[S.ord[id]]?S.ord[id]:'score',m=MET[k],ty=id=='dc'?['CALL']:id=='dp'?['PUT']:['PUT','CALL'];
+ const tk=[...new Set([...(id=='dc'?S.own:id=='dp'?S.want:[]),...all.map(o=>o.under)])].sort(),f=(S.flt[id]||[]).filter(x=>tk.includes(x)),k=MET[S.ord[id]]?S.ord[id]:'score',m=MET[k],ty=id=='dc'?['CALL']:['PUT'];
  h+=`<div class="bar2"><details class="menu" ${openMenu==id?'open':''} ontoggle="menuT('${id}',this.open)"><summary>Filtrar${f.length?' ('+f.length+')':''}</summary><div class="mp"><input placeholder="Buscar ação" oninput="mq(this)"><div class="mlist" data-id="${id}">${tk.map(x=>`<label class="ck"><input type="checkbox" ${f.includes(x)?'checked':''} onchange="tg('${id}','${x}',this.checked)"> ${x}</label>`).join('')}</div><button class="sec" onclick="S.flt['${id}']=[];LIM['${id}']=50;save();render()">Mostrar todas</button></div></details>${id=='cash'?`<button class="${S.favOn?'pri':'sec'}" title="Favoritos: mostrar só opções das suas ações favoritas" aria-pressed="${!!S.favOn}" onclick="S.favOn=!S.favOn;LIM.cash=50;save();render()">⭐ Favoritos${S.fav.length?' ('+S.fav.length+')':''}</button>`:''}
  <select class="ord" aria-label="Estratégia" onchange="S.est['${id}']=this.value;LIM['${id}']=50;save();render()"><option value="">Estratégia: sem estratégia</option>${ty.map(x=>`<optgroup label="${x}">${Object.entries(EST).filter(([q,v])=>v.t==x).map(([q,v])=>`<option value="${q}" ${q==e?'selected':''}>${v.n}</option>`).join('')}</optgroup>`).join('')}</select>
  <select class="ord" aria-label="Ordenar" onchange="S.ord['${id}']=this.value;LIM['${id}']=50;save();render()">${Object.entries(MET).map(([q,v])=>`<option value="${q}" ${q==k?'selected':''}>Ordenar: ${v[0]}</option>`).join('')}</select></div>`;
