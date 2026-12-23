@@ -18,7 +18,7 @@ def baixar(d):
             return None
         raise
 
-def estilos(d, codigos):
+def _estilos_do_dia(d, codigos):
     """Estilo de exercicio (A=americana, E=europeia) de cada opcao, do
     cadastro de instrumentos da B3 (IN{aammdd}.zip, BVBG.028). O COTAHIST
     nao traz essa informacao. Se o arquivo nao vier, devolve {} e o app
@@ -104,3 +104,30 @@ if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(m, separators=(",", ":")))
     print(f"{d}: {len(m['spots'])} ativos, {len(m['chain'])} opcoes, {len(m['styles'])} estilos")
+
+
+def estilos(d, codigos):
+    """Trava: se o cadastro do dia falhar ou vier quase vazio, tenta de
+    novo e depois usa o cadastro dos pregoes anteriores (o estilo de uma
+    serie nao muda de um dia para o outro), preenchendo so o que falta.
+    Sem isso, uma falha da B3 publica o mapa vazio e os cartoes voltam a
+    "A confirmar". Precos nunca sao afetados."""
+    achados = {}
+    dia, tentativas = d, 0
+    while tentativas < 5 and len(achados) < 0.95 * len(codigos):
+        if dia.weekday() <= 4:
+            novos = _estilos_do_dia(dia, codigos - set(achados))
+            if novos:
+                achados.update(novos)
+                print(f"estilos: {len(novos)} do cadastro de {dia} "
+                      f"(total {len(achados)}/{len(codigos)})")
+                tentativas += 1
+                dia -= timedelta(days=1)
+            elif dia == d and tentativas == 0:
+                tentativas += 1  # uma nova tentativa no cadastro do dia
+            else:
+                tentativas += 1
+                dia -= timedelta(days=1)
+        else:
+            dia -= timedelta(days=1)
+    return achados
