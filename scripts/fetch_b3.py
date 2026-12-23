@@ -83,29 +83,6 @@ def parse(texto, hoje):
             chain.append([cod, u, t, k, venc, prem, neg]); usados.add(u)
     return {"spots": {u: acoes[u][0] for u in sorted(usados)}, "chain": chain}
 
-if __name__ == "__main__":
-    hoje = date.today()
-    for i in range(0, 12):
-        d = hoje - timedelta(days=i)
-        if d.weekday() > 4:
-            continue
-        z = baixar(d)
-        if z:
-            break
-    else:
-        sys.exit("Nao encontrei o arquivo COTAHIST dos ultimos dias (a B3 pode ter mudado a URL).")
-    with zipfile.ZipFile(io.BytesIO(z)) as zf:
-        texto = zf.read(zf.namelist()[0]).decode("latin-1")
-    m = parse(texto, d)
-    if not m["chain"]:
-        sys.exit("Arquivo lido, mas sem opcoes: confira o layout.")
-    m["styles"] = estilos(d, {o[0] for o in m["chain"]})
-    m["date"] = d.isoformat()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(m, separators=(",", ":")))
-    print(f"{d}: {len(m['spots'])} ativos, {len(m['chain'])} opcoes, {len(m['styles'])} estilos")
-
-
 def estilos(d, codigos):
     """Trava: se o cadastro do dia falhar ou vier quase vazio, tenta de
     novo e depois usa o cadastro dos pregoes anteriores (o estilo de uma
@@ -131,3 +108,27 @@ def estilos(d, codigos):
         else:
             dia -= timedelta(days=1)
     return achados
+
+
+if __name__ == "__main__":
+    hoje = date.today()
+    for i in range(0, 12):
+        d = hoje - timedelta(days=i)
+        if d.weekday() > 4:
+            continue
+        z = baixar(d)
+        if z:
+            break
+    else:
+        sys.exit("Nao encontrei o arquivo COTAHIST dos ultimos dias (a B3 pode ter mudado a URL).")
+    with zipfile.ZipFile(io.BytesIO(z)) as zf:
+        texto = zf.read(zf.namelist()[0]).decode("latin-1")
+    m = parse(texto, d)
+    if not m["chain"]:
+        sys.exit("Arquivo lido, mas sem opcoes: confira o layout.")
+    m["styles"] = estilos(d, {o[0] for o in m["chain"]})
+    m["date"] = d.isoformat()
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(m, separators=(",", ":")))
+    print(f"{d}: {len(m['spots'])} ativos, {len(m['chain'])} opcoes, {len(m['styles'])} estilos")
+
