@@ -242,10 +242,29 @@ function vCart(){const used=S.cash-freeG(),fr=freeG();
 function addHold(){const t=$('#h_t').value.trim().toUpperCase(),q=parseInt($('#h_q').value)||0;if(!/^[A-Z]{4}\d{1,2}$/.test(t))return toast('Código inválido. Exemplo: PETR4');if(!S.own.includes(t))S.own.push(t);S.hold[t]=q;save();render()}
 const setQty=(t,v)=>{S.hold[t]=Math.max(0,parseInt(v)||0);save();render()};
 const setCash=v=>{S.cash=Math.max(0,num(v)||0);save();render()};
+/* Aviso de vencimento (aprovado em 2026-12-30): posicoes abertas vencendo
+   em ate 7 dias corridos, com dentro/fora do dinheiro pelo ultimo fechamento
+   carregado e a distancia percentual da acao ate o strike. So aviso, sem
+   acao automatica. Sem preco da acao, avisa sem classificar. */
+function vencInfo(p){const d=dd(p.exp),sp=S.spots[p.und];
+ if(!(d>=0&&d<=7))return null;
+ if(!sp||!(sp.p>0))return{p,d,sp:null};
+ const pct=(sp.p/p.strike-1)*100,itm=p.type=='CALL'?sp.p>p.strike:sp.p<p.strike,atm=sp.p==p.strike;
+ return{p,d,sp:sp.p,pct,itm,atm}}
+const vencSoon=()=>S.pos.filter(p=>p.open&&p.exp).map(vencInfo).filter(Boolean).sort((a,b)=>a.d-b.d);
+function vencWarn(){const a=vencSoon();if(!a.length)return'';
+ return `<div class="card" style="border-color:var(--warn)"><b>⏳ Vencimento próximo (até 7 dias)</b>`+a.map(x=>{const p=x.p;
+  const quando=x.d==0?'vence hoje':x.d==1?'vence amanhã':'vence em '+x.d+' dias';
+  const sit=x.sp==null?'sem preço de '+esc(p.und)+' no último fechamento, não deu para dizer se está dentro ou fora do dinheiro'
+   :x.atm?'no strike (ação igual ao strike, '+R(x.sp)+')'
+   :(x.itm?'dentro do dinheiro':'fora do dinheiro')+' — '+esc(p.und)+' '+R(x.sp)+', '+P(Math.abs(x.pct))+' '+(x.pct>0?'acima':'abaixo')+' do strike '+R(p.strike);
+  return `<p class="warn" style="margin:8px 0 0"><b>${esc(p.sym)}</b> ${p.type} · ${quando} (${fd(p.exp)}): ${sit}.</p>`}).join('')
+ +'<small>Comparação pelo último fechamento carregado; nenhum encerramento é feito automaticamente por este aviso.</small></div>'}
 function vPos(){const o=S.pos.filter(p=>p.open);
  let h=`<div class="r" style="margin-top:12px"><h2 style="margin:0">Posições abertas</h2><button class="sec" style="margin-left:auto" onclick="reg(-1)">+ Nova</button></div>`;
  if(!o.length)return h+'<p class="note">Nenhuma posição aberta. Registre pela sugestão ou pelo botão Nova.</p>';
  const cap=o.filter(p=>p.type=='PUT').reduce((s,p)=>s+p.strike*p.qty,0),rec=o.reduce((s,p)=>s+p.prem*p.qty,0),lu=o.reduce((s,p)=>s+(p.prem-p.cur)*p.qty,0);
+ h+=vencWarn();
  h+=`<div class="card"><div class="g"><div><small>Capital em garantia (PUTs)</small>${R(cap)}</div><div><small>Prêmio recebido</small>${R(rec)}</div><div><small>Lucro em aberto</small><b class="${lu>=0?'pos':'neg'}">${R(lu)}</b></div><div><small>Posições</small>${o.length}</div></div></div>`;
  return h+o.map(p=>{const pct=(p.prem-p.cur)/p.prem*100,hit=pct>=S.cfg.target,d=dd(p.exp);
   return `<div class="card"><div class="r"><b>${esc(p.sym)}</b><span class="tag ${p.type=='PUT'?'p':'c'}">${p.type}</span><span class="mut">${esc(p.und)} · ${p.qty} · vence ${fd(p.exp)} (${d} d)</span></div>
@@ -291,7 +310,7 @@ function vAcoes(){const tks=[...new Set([...Object.keys(S.spots),...Object.keys(
  +com.map(row).join('')+(semN.length?'<h2>Sem nota</h2>'+semN.map(row).join(''):'')}
 
 function render(){
- $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}</button>`).join('');
+ $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${n}${k=='pos'&&S.pos.some(p=>p.open&&(p.prem-p.cur)/p.prem*100>=S.cfg.target)?' 🔔':''}${k=='pos'&&vencSoon().length?' ⏳':''}</button>`).join('');
  L=[];let h='';const empty='Importe a cadeia de opções em Dados (ou use o Exemplo).';
  const v=curV(),vs=(tab=='div'||tab=='cash')?vsel():'',none='Sem opções para esse vencimento. Troque o vencimento ou atualize os dados.';
  if(tab=='div')h=vs+secF('dc','CALL coberta nas ações da sua carteira',sugg(S.own,'CALL',v,S.est.dc),S.own.length?none:'Cadastre suas ações na aba Carteira.');
